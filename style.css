@@ -233,3 +233,7 @@ button,input,select,label,a{touch-action:manipulation}
 
 /* 26 nov. 2026 (Henri) : ✕ en haut à droite du tableau des vents, toujours atteignable */
 #windsBox .wx{position:absolute;top:-14px;right:-14px;width:32px;height:32px;min-width:0;border-radius:50%;background:#2f80ff;color:#fff;border:2px solid #121212;font-weight:800;font-size:16px;padding:0;line-height:28px;z-index:3}
+
+/* (Henri, 25/12/2026, comme prepo-PA 1.24.0) : un appui long sur la carte sélectionnait son texte (« Copier / Chercher / Traduire » d iOS) → rien n est sélectionnable sur la carte, sauf les champs de saisie */
+#map,#map *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#map input,#map textarea{-webkit-user-select:text;user-select:text}
