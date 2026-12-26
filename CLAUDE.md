@@ -31,7 +31,7 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 ## Publier une version
 1. Numéro : 3e chiffre = correction ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
 2. Changer `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-   `A=0.31.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+   `A=0.32.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 3. Nouveau fichier JS : dans index.html (avec `?v=`) **et** dans `APP_FILES` de sw.js.
 4. `node --check` sur chaque JS modifié (node n'est pas installé sur le Mac : prendre celui de Playwright, `playwright/driver/node`).
 5. Essai dans un navigateur sans écran (Playwright, installé dans un dossier jetable, avec le Chrome du Mac), format téléphone, service worker bloqué, prévision simulée : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
@@ -68,9 +68,9 @@ Fichier commun à modifier : le faire seulement ici, puis donner à Henri le tex
 - **Pas de marge de sécurité** : option retirée en v0.9.3. `margin` reste dans le code, toujours à 0 ; ne pas la remettre.
 - Vecteur = plus long segment de l'axe d'où chacun rejoint le PRV. Déplacé à la main, il est bloqué au bord de la zone.
 - Cap : à la main d'abord, sinon axe imposé (dans les deux sens : le plus face au vent), sinon face au vent de largage.
-- PRV automatique = le plus au vent (vent moyen 0–300 m).
+- PRV automatique = le plus au vent (vent moyen du sol à `lowTop`, 300 m par défaut, réglable dans les Paramètres).
 - Vitesse badin convertie en vitesse vraie à la hauteur de largage (pression et température prévues).
-- **Tous les caps affichés ou saisis sont magnétiques** (`hdg`, `hdgN`) ; géométrie et vents restent en vrai.
+- **Tous les caps affichés ou saisis sont magnétiques** (`hdg`, `hdgN` ; `hdgAt` pour les vents en un point choisi : déclinaison de ce point) ; géométrie et vents restent en vrai.
 - Les paramètres (`PROFILE_KEYS`) sont communs à **toutes** les zones. Importer des zones = ajouter, jamais écraser ; importer des paramètres = remplacer.
 
 ## Pièges à ne pas réintroduire
@@ -84,13 +84,13 @@ Fichier commun à modifier : le faire seulement ici, puis donner à Henri le tex
 - **PDF** : la figure est redessinée à part (`renderPdfCanvas`). Tout changement de dessin à l'écran se reporte dans le PDF.
 - **Nouvel avion** : `AIRCRAFT` et `AC_SHORT` dans app.js, et les deux listes d'index.html.
 - Colonne de boutons `#quick` : prendre le bord droit de ses boutons, pas sa largeur (Safari garde celle d'une seule colonne).
+- Haut de l'écran sur petit iPhone (375 px) : la colonne de droite (boutons ronds, cartouche du cap) ne rétrécit jamais, c'est le nom de zone à gauche qui se raccourcit (v0.32.0 : ils sortaient de l'écran).
 - Rotation du téléphone : attendre la fin avant de recadrer (iOS envoie plusieurs `resize`).
 - iPhone : après une saisie, remettre la page en place (`focusout`), sinon les appuis tombent à côté.
 - Partage de fichier : jamais de `title` dans `navigator.share` (iOS ajoute un .txt).
 - Garder les `?v=` et le `no-cache` de sw.js : sans eux, page et scripts de versions différentes.
 - Valeur recalculée toute seule et rangée dans la zone (comme `vector`) : l'ajouter à la liste ignorée d'undo, sinon ↶ « ne fait rien ».
 - Élément d'interface changé ou supprimé : chercher (grep) les textes d'aide qui le citent.
-- « Vent 0 » (`zeroWind`) est un bouton de test **temporaire** demandé par Henri : à retirer quand il le dira.
 
 ## Manière de travailler avec Henri
 - En français, franc et bref ; commentaires d'abord, livrable en dernier. Il dicte : corriger la dictée sans le dire.

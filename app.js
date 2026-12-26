@@ -10,18 +10,18 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.31.4';
+const VERSION = '0.32.0';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
 // Paramètres : les « hypothèses » (valeurs arbitraires, réglables) et les réglages d'utilisation (à chaque saut)
 const DEFAULT_PARAMS = {
-  vff: 50, openLoss: 100, perpTime: 15, vz: 4, glide: 2.5, hMin: 300, margin: 0, sep: 300,    // hypothèses (margin : toujours 0 depuis v0.9.3, option retirée ; sep : séparation mini entre sorties, m)
+  vff: 50, openLoss: 100, perpTime: 15, vz: 4, glide: 2.5, hMin: 300, margin: 0, sep: 300, lowTop: 300,    // hypothèses (margin : toujours 0 depuis v0.9.3, option retirée ; sep : séparation mini entre sorties, m ; lowTop : le PRV automatique est le plus au vent du vent moyen entre le sol et cette hauteur, m)
   acMs: 36.0, acType: 'pc6',                                             // avion et vitesse de largage, badin (m/s ; 70 kt : Pilatus PC-6)
   hOpen: 1000, relMode: 'FL', relFL: 140, relAGL: 4000,                  // utilisation
   hOpenLast: 1500                                                         // v0.27.0 : ouverture des paras de fin de passage pour le pointillé « ouverture haute » (Henri)
 };
-const PROFILE_KEYS = ['vff', 'openLoss', 'perpTime', 'vz', 'glide', 'hMin', 'margin', 'sep', 'acMs', 'acType', 'hOpen', 'relMode', 'relFL', 'relAGL', 'hOpenLast'];
+const PROFILE_KEYS = ['vff', 'openLoss', 'perpTime', 'vz', 'glide', 'hMin', 'margin', 'sep', 'lowTop', 'acMs', 'acType', 'hOpen', 'relMode', 'relFL', 'relAGL', 'hOpenLast'];
 const C_START = '#1ec83c', C_END = '#ff2020', C_PRV = '#ffd400', C_PRVUSED = '#ff8c00', C_RELAX = '#00e5ff';
 const isDark = c => c === '#000000';
 const KT = 1.943844; // m/s → nœuds
@@ -70,10 +70,7 @@ async function wxFetch(z, date) {
   return rec;
 }
 // Profil de vent à une heure donnée : niveaux en hauteur sol (m AGL), vent (u, v vers où il souffle), température
-// TEMPORAIRE (19/11/2026, demande d'Henri) : vent forcé à 0 à toutes les hauteurs, pour voir un vecteur sans vent. À retirer.
-let zeroWind = (() => { try { return localStorage.getItem('vl.zeroWind') === 'true'; } catch (e) { return false; } })();
-function wxProfile(rec, when, elevUsed) { const pr = wxProfileRaw(rec, when, elevUsed); if (pr && zeroWind) pr.lv.forEach(l => { l.spd = 0; l.u = 0; l.v = 0; }); return pr; }
-function wxProfileRaw(rec, when, elevUsed) {
+function wxProfile(rec, when, elevUsed) {
   if (!rec) return null;
   const H = rec.hourly, i = (H.time || []).indexOf(when);
   if (i < 0) return null;
@@ -168,6 +165,7 @@ profile.margin = 0; // option « marge » retirée (v0.9.3) : toujours 0
 if (profile.acMs === 41.2) profile.acMs = DEFAULT_PARAMS.acMs; // ancien défaut 80 kt → 70 kt (v0.4.5)
 if (!store.get('vl.mig.hOpen', false)) { if (+profile.hOpen === 1500) profile.hOpen = 1000; store.set('vl.mig.hOpen', true); } // ancien défaut 1 500 m → 1 000 m (v0.8.0), une seule fois
 Object.keys(profile).forEach(k => { if (!PROFILE_KEYS.includes(k)) delete profile[k]; });
+store.del('vl.zeroWind'); // bouton de test « Vent 0 » retiré (v0.32.0)
 store.set('vl.profile', profile);
 function applyProfile(z) { if (z && z.params) PROFILE_KEYS.forEach(k => { z.params[k] = profile[k]; }); }
 applyProfile(current); zones.forEach(applyProfile); store.set('vl.zones', zones);
@@ -196,6 +194,7 @@ let _dz = { k: null, v: 0 };
 function declCur() { if (!current) return 0; const c = current.prvs && current.prvs.length ? prvCentroid(current) : current.center; if (!c) return 0; const k = c.lat.toFixed(2) + ',' + c.lng.toFixed(2) + ',' + current.prvs.length; if (_dz.k !== k) _dz = { k, v: declAt(current) }; return _dz.v; }
 const hdgN = h => String(Math.round(n360(h - declCur())) % 360).padStart(3, '0') + '°'; // magnétique, sans suffixe (tableaux)
 const hdg = h => hdgN(h) + ' M';
+const hdgAt = (h, p) => { let d; try { d = magDeclination(p.lat, p.lng, new Date()); } catch (e) { d = declCur(); } return String(Math.round(n360(h - d)) % 360).padStart(3, '0') + '°'; }; // v0.32.0 : magnétique avec la déclinaison du point p (vents en un point choisi), pas celle de la zone
 function cardOf(h) { h = n360(h); if (h >= 315 || h <= 45) return 'N'; if (h >= 135 && h <= 225) return 'S'; return h < 180 ? 'E' : 'O'; }
 const fmt1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
 const fmtInt = v => Math.round(v).toLocaleString('fr-FR');
@@ -240,12 +239,12 @@ function driftFF(prof, hTop, hBot, proj) { // dérive due au vent pendant la chu
 }
 function meanWindLow(prof, top) { let u = 0, v = 0, n = 0; for (let h = 0; h <= top; h += DH) { const w = windAt(prof, h); u += w.u; v += w.v; n++; } return { u: u / n, v: v / n }; }
 function relHeight(p, prof, elev) { return p.relMode === 'AGL' ? +p.relAGL : flToAgl(+p.relFL, prof, elev); }
-// PRV utilisé : choix à la main, sinon le plus au vent (vent moyen 0–300 m)
+// PRV utilisé : choix à la main, sinon le plus au vent (vent moyen du sol à lowTop, 300 m par défaut)
 function chooseprv(z, prof) {
   if (!z.prvs.length) return null;
   if (z.prvManual && z.prvs.find(p => p.id === z.prvManual)) return { prv: z.prvs.find(p => p.id === z.prvManual), auto: false };
   if (z.prvs.length === 1 || !prof) return { prv: z.prvs[0], auto: true };
-  const w = spdDir(meanWindLow(prof, 300)), a = w.dir * Math.PI / 180, f = { x: Math.sin(a), y: Math.cos(a) }, c = prvCentroid(z);
+  const w = spdDir(meanWindLow(prof, +z.params.lowTop > 0 ? +z.params.lowTop : DEFAULT_PARAMS.lowTop)), a = w.dir * Math.PI / 180, f = { x: Math.sin(a), y: Math.cos(a) }, c = prvCentroid(z);
   let best = null, bs = -Infinity;
   z.prvs.forEach(p => { const v = Geo.toLocal(c, p), s = v.x * f.x + v.y * f.y; if (s > bs) { bs = s; best = p; } });
   return { prv: best, auto: true, lowWind: w };
@@ -502,7 +501,7 @@ function highEnd(s, prof, rec) {
   const sp = s.exits && s.exits.s, n = sp ? Math.floor((s.length + t - t1) / sp + 1e-6) + 1 : null; /* v0.27.1 (Henri) : nombre total de sorties, même intervalle (secondes) entre chaque */
   return { end: Geo.fromLocal(s.prv, { x: e1.x + (t - t1) * u.x, y: e1.y + (t - t1) * u.y }), d: t - t1, H, n };
 }
-/* v0.31.3 : la zone de relaxation dessinée suit la même clé que le calcul (solKey). Avant, elle avait la sienne, sans la position du PRV ni « Vent 0 » :
+/* v0.31.3 : la zone de relaxation dessinée suit la même clé que le calcul (solKey). Avant, elle avait la sienne, sans la position du PRV :
    PRV déplacé → zone cyan restée à l'ancien endroit ; autre zone ouverte → cadrage sur les deux zones à la fois. */
 function syncRelax() { if (relaxKey !== solKey) { relaxPts = relaxPolygon(sol); patPts = patatoidPolygon(sol); relaxKey = solKey; } }
 function compute() {
@@ -510,7 +509,7 @@ function compute() {
   const elev = elevOf(current, wxRec);
   prof = wxProfile(wxRec, current.when, elev);
   const key = JSON.stringify([current.id, current.when, current.prvs, current.params, current.axis, current.elevManual, current.prvManual,
-    current.headingOverride, current.reversed, current.offsetManual, current.tManual, elev, wxRec && wxRec.fetched, zeroWind, current.dz]);
+    current.headingOverride, current.reversed, current.offsetManual, current.tManual, elev, wxRec && wxRec.fetched, current.dz]);
   if (key !== solKey) { sol = solve(current, prof, wxRec); solKey = key; try { sol.hi = highEnd(sol, prof, wxRec); } catch (e) { sol.hi = null; } }
   if (sol.ok) current.vector = { when: current.when, start: sol.start, end: sol.end, heading: sol.heading, length: Math.round(sol.length), decl: sol.decl, prv: sol.prv.id };
 }
@@ -537,7 +536,7 @@ function draw(light) {
   else if (placing || wiz) placeBanner();
   else if (!current.prvs.length) { if (current.id) wizResumeBanner(); else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.', true); }
   else if (!sol.ok) setBanner(sol.err, true);
-  else setBanner(zeroWind ? 'TEST : vent forcé à 0 partout (bouton « Vent 0 » pour revenir aux prévisions)' : (sol.warn || null), true);
+  else setBanner(sol.warn || null, true);
   if (sol.ok) {
     if (current.show.relax) {
       if (!light) syncRelax();
@@ -700,7 +699,7 @@ function longPressAction(m, cb) {
 }
 let vecHit = null, vecLabel = null, dzMarker = null;
 /* v0.25.6 (Henri) : barbule cyan du vent au sol à côté du centre de la DZ, comme la ZMT de trace-isv (même dessin : demi-barre 5 kt, barre 10 kt, triangle 50 kt,
-   empennage côté au vent ; rond si calme). Carte et PDF ; vent du profil à 10 m (prévision affichée, « Vent 0 » compris). */
+   empennage côté au vent ; rond si calme). Carte et PDF ; vent du profil à 10 m (prévision affichée). */
 function groundWind() { if (!prof || !prof.lv || !prof.lv.length) return null; const w = spdDir(windAt(prof, 10)); return isFinite(w.spd) ? w : null; }
 function barbGeom(kt, C, d, s) {
   const n = { x: -d.y, y: d.x }, L0 = 16 * s, T = { x: C.x - d.x * L0 / 2, y: C.y - d.y * L0 / 2 }, H = { x: C.x + d.x * L0 / 2, y: C.y + d.y * L0 / 2 };
@@ -988,7 +987,7 @@ function cancelPlacing() { placing = null; wiz = null; placeBanner(); syncPlaceB
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 3200); }
 const numIn = el => parseFloat(String(el.value).replace(',', '.'));
-const HYP = ['vff', 'openLoss', 'perpTime', 'hMin', 'sep']; // vitesses sous voile à part : on saisit Vh et Vz, la finesse en découle
+const HYP = ['vff', 'openLoss', 'perpTime', 'hMin', 'sep', 'lowTop']; // vitesses sous voile à part : on saisit Vh et Vz, la finesse en découle
 function setParam(k, v) { current.params[k] = v; profile[k] = v; store.set('vl.profile', profile); zones.forEach(applyProfile); store.set('vl.zones', zones); }
 function fillInputs(only) {
   const p = current.params;
@@ -1061,7 +1060,6 @@ function syncQuick() {
   const flQ = sol && sol.flRel ? Math.round(sol.flRel) : Math.round(p.relMode === 'FL' ? p.relFL : aglToFl(+p.relAGL, prof, elevOf(current, wxRec)));
   const AC_SHORT = { pc6: 'PC-6', c208: 'Caravan', dhc6: 'Twin', cn235: 'CN235', a400: 'A400M' }, acT = AIRCRAFT[p.acType] && Math.round(p.acMs * KT) === AIRCRAFT[p.acType][1] ? AC_SHORT[p.acType] : `${Math.round(p.acMs * KT)} kt`;
   $('qWhen').innerHTML = `🕑 ${fmtWhen(current.when)}<br><b>FL${flQ}</b><br>ouv. ${fmtInt(p.hOpen)} m<br>✈ ${acT}`; // un seul bouton : date, heure, largage, ouverture
-  $('qZero').classList.toggle('on', zeroWind);
   $('qRelax').classList.toggle('on', !!current.show.relax); $('qNm').classList.toggle('on', !!current.show.nm); $('qHi').classList.toggle('on', current.show.hi !== false); $('qTicks').classList.toggle('on', !!current.show.rose);
   $('qRev').classList.toggle('on', !!current.reversed);
   $('qPrv').textContent = 'PRV auto'; $('qPrv').classList.toggle('hidden', !current.prvManual); // n'apparaît qu'après un choix manuel
@@ -1141,10 +1139,10 @@ function renderWinds() {
     ? (rec ? wxStatus(rec, tWhen) : pickFailed[k] ? '⚠️ Prévision impossible à télécharger pour ce point (réseau ?).' : 'Prévision en cours de téléchargement…') + ` · <b>au point choisi</b> (${windPt.lat.toFixed(4)}, ${windPt.lng.toFixed(4)})` + (rec ? ` · terrain ${Math.round(elev)} m` : '')
     : wxStatus(rec, tWhen) + (rec ? ` · terrain ${Math.round(elev)} m` : '');
   const tb = $('windsTable').querySelector('tbody'); tb.innerHTML = '';
-  if (!pr) { tb.innerHTML = '<tr><td colspan="6" class="mut">Pas de donnée pour cette heure.</td></tr>'; return; }
+  if (!pr) { tb.innerHTML = '<tr><td colspan="7" class="mut">Pas de donnée pour cette heure.</td></tr>'; return; }
   windRows(pr, elev).forEach(r => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgN(r.dir)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; // unité à côté de chaque chiffre
+    tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${windPt ? hdgAt(r.dir, windPt) : hdgN(r.dir)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; // unité à côté de chaque chiffre
     tb.append(tr);
   });
 }
@@ -1833,7 +1831,7 @@ async function renderPdfCanvas() {
   tx(`Largage FL${Math.round(sol.flRel)} = ${fmtInt(sol.hRel)} m sol · ouverture ${fmtInt(p.hOpen)} m sol`, col1, l0 + lh * 4.4, C_END, fs, true);
   tx(`PRV ${sol.prvAuto ? 'automatique' : 'choisi à la main'} · ${sol.why}${current.reversed ? ' · sens inversé' : ''}`, col1, l0 + lh * 5.4, '#ffd400', fs);
   [
-    (zeroWind ? 'TEST VENT FORCÉ À 0 · ' : '') + `Vent de largage : ${hdg(sol.windRel.dir)} ${Math.round(sol.windRel.spd * KT)} kt (${fmt1(sol.windRel.spd)} m/s) · ${acName()} ${Math.round(p.acMs * KT)} kt badin (${Math.round(sol.tas * KT)} kt vraie)`,
+    `Vent de largage : ${hdg(sol.windRel.dir)} ${Math.round(sol.windRel.spd * KT)} kt (${fmt1(sol.windRel.spd)} m/s) · ${acName()} ${Math.round(p.acMs * KT)} kt badin (${Math.round(sol.tas * KT)} kt vraie)`,
     `Chute ${p.vff} m/s · perte à l'ouverture ${p.openLoss} m`,
     `${p.perpTime} s perpendiculaire (sauf le dernier) · sous voile Vh ${fmt1((+p.vz) * (+p.glide))} m/s, Vz ${fmt1(+p.vz)} m/s (finesse ${fmt1(+p.glide)})`,
     `Arrivée au PRV à ${p.hMin} m minimum · terrain ${Math.round(sol.elev)} m`,
@@ -1989,7 +1987,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   }).catch(() => {});
 }
 
-$('qZero').addEventListener('click', () => { zeroWind = !zeroWind; store.set('vl.zeroWind', zeroWind); current.offsetManual = null; compute(); redraw(); syncQuick(); fillInputs(true); if ($('windsBox') && !$('windsBox').classList.contains('hidden')) renderWinds(); toast(zeroWind ? 'Vent forcé à 0 partout (test)' : 'Vents de la prévision'); });
 
 /* Titres de paragraphe (h3) collés sous les onglets quand on fait défiler le menu (21 nov. 2026, commun à toutes les applis) */
 (function () {

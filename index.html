@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>vecteur-largage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.31.4">
+<link rel="stylesheet" href="style.css?v=0.32.0">
 </head>
 <body>
 <div id="map"></div>
@@ -53,7 +53,6 @@
   <button id="qRelax" title="Afficher / masquer la zone de relaxation">Relax</button>
   <button id="qNm" title="Cercles tous les 0,1 NM (jusqu'à 2 NM) autour du centre de la DZ">NM</button>
   <button id="qHi" title="Prolongation du vecteur si les derniers ouvrent plus haut">Ouv. haute</button>
-  <button id="qZero" title="TEST temporaire : vent forcé à 0 partout">Vent 0</button>
   <button id="qMeasure" title="Mesurer cap et distance entre deux points">📏</button>
 </nav>
 
@@ -107,7 +106,7 @@
 
     <h3>Points de rendez-vous (PRV)</h3>
     <div class="row"><button id="btnPlaceP" class="wide">📍 Placer un PRV (toucher la carte)</button></div>
-    <p class="hint">1, 2 ou 4 PRV. Par défaut l'appli prend le plus au vent (vent moyen 0–300 m). Appui court sur un PRV : le prendre comme référence ; appui long : le glisser pour le déplacer, ou relâcher pour le menu (Déplacer, Utiliser, Supprimer) ; « PRV auto » (à gauche de la carte) pour revenir au choix automatique.</p>
+    <p class="hint">1, 2 ou 4 PRV. Par défaut l'appli prend le plus au vent (vent moyen près du sol, hauteur réglable dans les Paramètres). Appui court sur un PRV : le prendre comme référence ; appui long : le glisser pour le déplacer, ou relâcher pour le menu (Déplacer, Utiliser, Supprimer) ; « PRV auto » (à gauche de la carte) pour revenir au choix automatique.</p>
 
     <h3>Centre de la DZ (verticale terrain)</h3>
     <div class="grid2"><button id="btnPlaceDZ">📍 Toucher la carte</button><button id="btnDzGps">🛰 Ma position (GPS)</button></div>
@@ -210,6 +209,11 @@
       <div><label>Séparation mini entre sorties (m)</label><input id="p_sep" inputmode="decimal"></div>
     </div>
     <p class="hint">Après l'ouverture : vol perpendiculaire à l'axe, du meilleur côté (sauf le dernier para, qui n'a personne derrière lui), puis route directe vers le PRV (dérive corrigée en crabe). Le vecteur est le plus long segment de l'axe d'où chacun peut rejoindre le PRV à la hauteur minimum.</p>
+    <h4>PRV automatique</h4>
+    <div class="grid2">
+      <div><label>Vent moyen, du sol à (m sol)</label><input id="p_lowTop" inputmode="decimal"></div>
+    </div>
+    <p class="hint">Avec plusieurs PRV, l'appli prend le plus au vent, d'après le vent moyen entre le sol et cette hauteur.</p>
     <h3>Fond de carte</h3>
     <div class="grid2"><div><label>Fond Internet autour d'un fond qui ne couvre pas tout (fond importé, photo)</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select></div><div></div></div>
     <h3>Sauvegarde des paramètres</h3>
@@ -258,21 +262,21 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=0.31.4"></script>
-<script src="vendor/leaflet-rotate.js?v=0.31.4"></script>
-<script src="geo.js?v=0.31.4"></script>
-<script src="undo.js?v=0.31.4"></script>
-<script src="clubs.js?v=0.31.4"></script>
-<script src="wmm.js?v=0.31.4"></script>
-<script src="windpick.js?v=0.31.4"></script>
-<script src="pdfview.js?v=0.31.4"></script>
-<script src="lpmove.js?v=0.31.4"></script>
-<script src="terrain.js?v=0.31.4"></script>
-<script src="tiles.js?v=0.31.4"></script>
-<script src="bgfiles.js?v=0.31.4"></script>
-<script src="fonds.js?v=0.31.4"></script>
-<script src="app.js?v=0.31.4"></script>
-<script src="mypos.js?v=0.31.4"></script>
-<script src="showmenu.js?v=0.31.4"></script>
+<script src="vendor/leaflet.js?v=0.32.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.32.0"></script>
+<script src="geo.js?v=0.32.0"></script>
+<script src="undo.js?v=0.32.0"></script>
+<script src="clubs.js?v=0.32.0"></script>
+<script src="wmm.js?v=0.32.0"></script>
+<script src="windpick.js?v=0.32.0"></script>
+<script src="pdfview.js?v=0.32.0"></script>
+<script src="lpmove.js?v=0.32.0"></script>
+<script src="terrain.js?v=0.32.0"></script>
+<script src="tiles.js?v=0.32.0"></script>
+<script src="bgfiles.js?v=0.32.0"></script>
+<script src="fonds.js?v=0.32.0"></script>
+<script src="app.js?v=0.32.0"></script>
+<script src="mypos.js?v=0.32.0"></script>
+<script src="showmenu.js?v=0.32.0"></script>
 </body>
 </html>
