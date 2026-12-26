@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.31.3';
+const VERSION = '0.31.4';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -1968,12 +1968,21 @@ if (!current.prvs.length && !current.id && current.zoom < 10) locate(true); else
 if (current.id) askOldVector(true).then(() => { compute(); if (sol && sol.ok) fitFigure(); fillInputs(); ensureWx(false); });
 window.addEventListener('online', () => { if (current.id) ensureWx(false); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && current.id) ensureWx(false); });
+/* v0.31.4 : ce qu'un rechargement ferait perdre. Avant, seule la fenêtre #dialog était surveillée : l'appli pouvait se recharger pendant « Nouvelle zone : où ? »,
+   le calage d'une photo, l'import d'un fond, la mise en place guidée… Toute nouvelle fenêtre ou tâche à ne pas couper s'ajoute ici. */
+const BUSY_WINS = ['dialog', 'nzDlg', 'calBox', 'calChk', 'bgfBlack', 'pdfReady', 'pdfView']; // questions, calage de photo, import d'un fond, PDF
+function busyNow() {
+  const shown = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && e.style.display !== 'none'; }, a = document.activeElement;
+  return BUSY_WINS.some(shown) || !!placing || !!wiz || meas.active || bannerHeld() || (typeof LPMove !== 'undefined' && LPMove.active) // point attendu sur la carte
+    || !!document.querySelector('.lifting') || Object.keys(dlProgress).length > 0 || !!$('btnPdf').disabled                          // glissement, hors-ligne, PDF en préparation
+    || !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox');                                               // saisie en cours
+}
 // Mise à jour automatique : vérifie une nouvelle version à chaque retour sur l'appli et recharge dès qu'elle est installée
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
-  // Nouvelle version installée : recharger, mais jamais pendant qu'une question est affichée (sinon la réponse est perdue et la question revient)
-  const reloadWhenFree = () => { const d = document.getElementById('dialog'); if (d && !d.classList.contains('hidden')) { setTimeout(reloadWhenFree, 400); return; } location.reload(); };
+  // Nouvelle version installée : recharger, mais jamais pendant une question ou un travail en cours (busyNow), sinon il serait perdu
+  const reloadWhenFree = () => { if (busyNow()) { setTimeout(reloadWhenFree, 400); return; } location.reload(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; reloadWhenFree(); } });
   navigator.serviceWorker.register('sw.js').then(reg => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });

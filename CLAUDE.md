@@ -26,7 +26,7 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 ## Publier une version
 1. Numéro : 3e chiffre = correction ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
 2. Changer `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-   `A=0.31.3 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+   `A=0.31.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 3. Nouveau fichier JS : dans index.html (avec `?v=`) **et** dans `APP_FILES` de sw.js.
 4. `node --check` sur chaque JS modifié.
 5. Essai dans un navigateur sans écran (Playwright), format téléphone, service worker bloqué, prévision simulée : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
@@ -75,7 +75,7 @@ Fichier commun modifié : donner à Henri le texte exact à coller dans les sess
 - **PRV utilisé** : jamais de `setIcon`, qui recrée l'élément (le doigt perd le PRV pendant un glissement) ; basculer la classe `used` sur l'élément.
 - **Calque Leaflet retiré puis remis** : son `<path>` est recréé. Comparer l'élément (`vecHit.attachedEl`), jamais de booléen « déjà branché ».
 - **Fenêtre à texte variable** : jamais ancrée par le bas, sinon ses boutons bougent sous le doigt quand le texte change. Ancrer en haut (`#jumpBox`), ou en haut et en bas avec défilement intérieur (`#windsBox`). Seuls `#toast` et `#measureBox`, sans bouton, sont ancrés en bas.
-- **Rechargement après mise à jour** : il attend qu'aucune question ne soit affichée (`reloadWhenFree`). Seule la fenêtre `#dialog` (`ask()`) est surveillée : une nouvelle question passe par `ask()`.
+- **Rechargement après mise à jour** : il attend qu'aucune question ni aucun travail ne soit en cours (`busyNow()`, v0.31.4). Avant, seule `#dialog` était surveillée : l'appli pouvait se recharger pendant « Nouvelle zone : où ? », un calage de photo ou un import. Nouvelle fenêtre ou tâche à ne pas couper : l'ajouter à `BUSY_WINS` ou à `busyNow()`.
 - **PDF** : la figure est redessinée à part (`renderPdfCanvas`). Tout changement de dessin à l'écran se reporte dans le PDF.
 - **Nouvel avion** : `AIRCRAFT` et `AC_SHORT` dans app.js, et les deux listes d'index.html.
 - Colonne de boutons `#quick` : prendre le bord droit de ses boutons, pas sa largeur (Safari garde celle d'une seule colonne).
