@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.32.1';
+const VERSION = '0.32.2';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -197,7 +197,8 @@ const hdg = h => hdgN(h) + ' M';
 const hdgAt = (h, p) => { let d; try { d = magDeclination(p.lat, p.lng, new Date()); } catch (e) { d = declCur(); } return String(Math.round(n360(h - d)) % 360).padStart(3, '0') + '°'; }; // v0.32.0 : magnétique avec la déclinaison du point p (vents en un point choisi), pas celle de la zone
 function cardOf(h) { h = n360(h); if (h >= 315 || h <= 45) return 'N'; if (h >= 135 && h <= 225) return 'S'; return h < 180 ? 'E' : 'O'; }
 const fmt1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
-const fmtInt = v => Math.round(v).toLocaleString('fr-FR');
+/* v0.32.2 : espace insécable U+00A0 ; l'espace fine U+202F de toLocaleString('fr-FR') ne fait que 3 px sur iPhone (« 4000 » collé). Même fonction que trace-isv. */
+const fmtInt = v => { const n = Math.round(+v || 0), t = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); return (n < 0 ? '-' : '') + t; };
 
 // ---------- Calcul du vecteur de largage ----------
 // Repère local centré sur le PRV utilisé (x = Est, y = Nord, en m). Le vent (u, v) est le sens où il souffle.
