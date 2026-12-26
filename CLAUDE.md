@@ -3,12 +3,8 @@
 Appli web (PWA, sans serveur ni compilation) qui calcule le vecteur de largage d'un avion de parachutisme : centre de la DZ, PRV, axe face au vent ou imposé par la zone, nombre de sorties et intervalle, zone de relaxation, vents en ligne, PDF.
 En ligne : https://henrinls.github.io/vecteur-largage/ (GitHub Pages, branche main). Auteur et utilisateur : Henri. Textes de l'appli et commentaires en français.
 
-Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré. Le dépôt est **public** : jamais de jeton, de mot de passe ni d'information personnelle, ici ou ailleurs.
-
-## Début de session
-1. Travailler dans le dossier de l'appli, sous-dossier `vecteur-largage/vecteur-largage` (le cloner là s'il n'y est pas), jamais dans un dossier temporaire. Ne pas toucher aux autres fichiers d'Henri à côté.
-2. `git status`, `git pull`, puis lire ce fichier. Modifications non commitées : le dire à Henri avant de continuer.
-3. Copie temporaire trouvée : vérifier que tout y est commité et poussé ; ne la supprimer qu'avec l'accord d'Henri.
+Ce fichier porte ce qui est propre à vecteur-largage. Les règles communes aux applis d'Henri (début de session, fichiers communs aux applis carte, étapes pour publier, outils du Mac, manière de travailler avec lui) sont dans le `CLAUDE.md` du dossier « 07-Applis para (conception) » de son Mac, chargé tout seul quand le dépôt est à sa place : `vecteur-largage/vecteur-largage`. Dépôt cloné ailleurs, sans ce fichier : le dire à Henri avant toute modification.
+Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège rencontré (court, vérifié dans le code). Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle.
 
 ## Rôle des fichiers
 | Fichier | Rôle |
@@ -28,28 +24,15 @@ Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri
 Ordre de chargement : tous les modules **avant** app.js, sauf mypos.js et showmenu.js **après**.
 Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = profil de vent, `profile` = paramètres, `prvs` = les PRV, `dz` = centre de la DZ, `holdWx` = vecteur gardé, `headingOverride` = cap à la main (**vrai**), `axis.mag` = axe imposé (**magnétique**). Données du téléphone : clés `vl.*`.
 
-## Publier une version
-1. Numéro : 3e chiffre = correction ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
-2. Changer `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-   `A=0.32.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
-3. Nouveau fichier JS : dans index.html (avec `?v=`) **et** dans `APP_FILES` de sw.js.
-4. `node --check` sur chaque JS modifié (node n'est pas installé sur le Mac : prendre celui de Playwright, `playwright/driver/node`).
-5. Essai dans un navigateur sans écran (Playwright, installé dans un dossier jetable, avec le Chrome du Mac), format téléphone, service worker bloqué, prévision simulée : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
-6. Commit « vX.Y.Z : … », push sur main (accès GitHub dans le trousseau). Push refusé : le jeton a sans doute expiré, le dire à Henri, ne jamais lui demander de le coller.
-7. Vérifier la publication (gh n'est pas installé) : `curl -s "https://api.github.com/repos/henrinls/vecteur-largage/actions/runs?per_page=1" | grep -E '"(head_sha|status|conclusion)"'`, puis le numéro dans `app.js` en ligne.
-8. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même, ce qui n'a pas pu être testé.
+## Publier une version (ce qui est propre à vecteur-largage)
+Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
+- Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
+  `A=0.32.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+- Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après et en relevant les erreurs JS.
 
-## Fichiers communs aux applis carte (comparés le 26/12/2026)
-Applis : vecteur-largage, trace-isv, setup-psv, prepo-pa (dépôts henrinls/…).
-- Identiques dans les 4 : clubs.js, lpmove.js, mypos.js, terrain.js, tiles.js, undo.js, windpick.js, wmm.js.
-- fonds.js : identique à setup-psv et prepo-pa ; trace-isv a une ligne à elle (message « Pose d'abord la ZMT… »).
-- pdfview.js : identique à setup-psv et prepo-pa ; trace-isv a sa version (`saSrc`, appli autonome).
-- geo.js : identique à trace-isv et prepo-pa ; setup-psv a la sienne (`turnGeom`).
-- showmenu.js, bgfiles.js : identiques à setup-psv et prepo-pa ; absents de trace-isv.
-
-Fichier commun à modifier : le faire seulement ici, puis donner à Henri le texte exact à coller dans les sessions des autres applis. Ne jamais modifier le dépôt d'une autre appli.
-
-**Différence voulue avec trace-isv, à ne pas aligner** : ici, la prévision d'un vecteur non gardé se retélécharge toute seule au bout d'une heure (`ensureWx`), au retour sur l'appli, au retour du réseau ou à l'ouverture d'une zone. Celle d'un vecteur gardé (`holdWx`) reste figée jusqu'à « Maintenant » ou un changement de date ou d'heure.
+## Différence voulue avec trace-isv, à ne pas aligner
+Ici, la prévision d'un vecteur non gardé se retélécharge toute seule au bout d'une heure (`ensureWx`), au retour sur l'appli, au retour du réseau ou à l'ouverture d'une zone. Celle d'un vecteur gardé (`holdWx`) reste figée jusqu'à « Maintenant » ou un changement de date ou d'heure.
+La liste des fichiers communs aux 4 applis carte est dans le `CLAUDE.md` du dossier parent.
 
 ## Vocabulaire
 - **PRV** = point de rendez-vous (1, 2 ou 4). **Centre de la DZ** = verticale du terrain.
@@ -91,10 +74,3 @@ Fichier commun à modifier : le faire seulement ici, puis donner à Henri le tex
 - Garder les `?v=` et le `no-cache` de sw.js : sans eux, page et scripts de versions différentes.
 - Valeur recalculée toute seule et rangée dans la zone (comme `vector`) : l'ajouter à la liste ignorée d'undo, sinon ↶ « ne fait rien ».
 - Élément d'interface changé ou supprimé : chercher (grep) les textes d'aide qui le citent.
-
-## Manière de travailler avec Henri
-- En français, franc et bref ; commentaires d'abord, livrable en dernier. Il dicte : corriger la dictée sans le dire.
-- S'il veut seulement discuter : pas de code.
-- Une valeur arbitraire va dans les Paramètres de l'appli, pas en dur.
-- Bug vu en passant : le corriger et le dire.
-- Question ou arbitrage : toujours un questionnaire à boutons (outil `AskUserQuestion`), le choix conseillé en premier, jamais une question laissée dans le texte.
