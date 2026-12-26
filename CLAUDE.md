@@ -97,3 +97,4 @@ Fichier commun à modifier : le faire seulement ici, puis donner à Henri le tex
 - S'il veut seulement discuter : pas de code.
 - Une valeur arbitraire va dans les Paramètres de l'appli, pas en dur.
 - Bug vu en passant : le corriger et le dire.
+- Question ou arbitrage : toujours un questionnaire à boutons (outil `AskUserQuestion`), le choix conseillé en premier, jamais une question laissée dans le texte.
