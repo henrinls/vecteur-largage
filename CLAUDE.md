@@ -39,7 +39,7 @@ La liste des fichiers communs aux 4 applis carte est dans le `CLAUDE.md` du doss
 - **Zone de relaxation** : trait plein cyan = sans les 15 s perpendiculaires (ici c'est un vrai cercle, contrairement à trace-isv) ; pointillés = zone réelle, avec les 15 s.
 - **Ouverture haute des derniers** : prolongation en pointillé noir du vecteur (trait rouge si elle le raccourcirait).
 - « Vect. auto », « ⇅ Sens », « PRV auto », « Garder ce vecteur ». Onglets **Paramètres** et **Zones**.
-- **Cadrage** (⤢ et PDF, `figurePoints`) : le PRV utilisé et le centre de la DZ y sont toujours, même loin du vecteur (choix d'Henri, v0.32.1) ; les autres PRV seulement s'ils sont dans le cercle de relaxation.
+- **Cadrage** (⤢ et PDF, `figurePoints`) : le PRV utilisé et le centre de la DZ y sont toujours, même loin du vecteur (choix d'Henri, v0.32.1) ; les autres PRV seulement s'ils sont dans le cercle de relaxation. À l'écran, leur symbole entier compte, pas seulement leur centre (`FIT_LABELS`).
 - Hauteurs en « m sol » ; largage en FL ou en m sol, la valeur saisie en dernier est gardée. Vitesse avion saisie en badin.
 
 ## Règles de calcul à ne pas changer
@@ -53,7 +53,7 @@ La liste des fichiers communs aux 4 applis carte est dans le `CLAUDE.md` du doss
 - Cap : à la main d'abord, sinon axe imposé (dans les deux sens : le plus face au vent), sinon face au vent de largage.
 - PRV automatique = le plus au vent (vent moyen du sol à `lowTop`, 300 m par défaut, réglable dans les Paramètres).
 - Vitesse badin convertie en vitesse vraie à la hauteur de largage (pression et température prévues).
-- Caps (règle commune) : `hdg`, `hdgN` ; `hdgAt` pour les vents en un point choisi (déclinaison de ce point).
+- Caps (règle commune) : `hdg`, `hdgN` ; `hdgAt` pour les vents en un point choisi (déclinaison de ce point, v0.32.0). La page des vents du PDF est celle de la zone : `hdgN`.
 - Importer des paramètres = remplacer.
 
 ## Pièges à ne pas réintroduire
@@ -64,7 +64,9 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - **PRV utilisé** (règle commune du glissement) : basculer la classe `used` sur l'élément, jamais de `setIcon`.
 - **Calque retiré puis remis** (règle commune) : `vecHit.attachedEl`.
 - **Fenêtre à texte variable** : jamais ancrée par le bas, sinon ses boutons bougent sous le doigt quand le texte change. Ancrer en haut (`#jumpBox`), ou en haut et en bas avec défilement intérieur (`#windsBox`). Seuls `#toast` et `#measureBox`, sans bouton, sont ancrés en bas.
-- **Rechargement après mise à jour** (règle commune) : il attend qu'aucune question ni aucun travail ne soit en cours (`busyNow()`, v0.31.4). Avant, seule `#dialog` était surveillée : l'appli pouvait se recharger pendant « Nouvelle zone : où ? », un calage de photo ou un import. Nouvelle fenêtre ou tâche à ne pas couper : l'ajouter à `BUSY_WINS` ou à `busyNow()`.
+- **Rechargement après mise à jour** (règle commune) : il attend qu'aucune question ni aucun travail ne soit en cours (`busyNow()`, v0.31.4). Avant, seule `#dialog` était surveillée : l'appli pouvait se recharger pendant « Nouvelle zone : où ? », un calage de photo ou un import. Nouvelle fenêtre ou tâche à ne pas couper : l'ajouter à `BUSY_WINS` ou à `busyNow()`. Choix de Claude : une mesure ou un placement laissé ouvert retient la mise à jour jusqu'à sa fermeture.
 - **Nouvel avion** : `AIRCRAFT` et `AC_SHORT` dans app.js, et les deux listes d'index.html.
 - Haut de l'écran sur petit iPhone (375 px) : la colonne de droite (boutons ronds, cartouche du cap) ne rétrécit jamais, c'est le nom de zone à gauche qui se raccourcit (v0.32.0 : ils sortaient de l'écran).
+- Zone libre du cadrage (`freeRects`, variable `tb`) : tenir compte des boutons du haut qui dépassent de la colonne de gauche ; sinon, téléphone couché, la figure passe dessous (v0.32.1).
+- **« Vent 0 »** (bouton de test, vent forcé à 0) : retiré en v0.32.0 à la demande d'Henri ; ne pas le remettre sans qu'il le demande. `store.del('vl.zeroWind')` efface l'ancien réglage des téléphones.
 - Liste ignorée d'undo (règle commune) : ici `vector`.
