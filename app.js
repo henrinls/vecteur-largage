@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.32.0';
+const VERSION = '0.32.1';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -861,10 +861,11 @@ function figurePoints() {
   const pts = [sol.start, sol.end]; if (sol.hi && sol.hi.d > 0 && current.show.hi !== false) pts.push(sol.hi.end); /* v0.27.0 : bout du pointillé d'ouverture haute dans le cadrage */
   if (current.show.relax) { syncRelax(); if (relaxPts) relaxPts.forEach(p => pts.push(p)); }
   if (current.show.rose) { const ro = roseOf(sol); [0, 90, 180, 270].forEach(a => pts.push(Geo.fromLocal(ro.c, { x: (ro.R + 60) * Math.sin(a * Math.PI / 180), y: (ro.R + 60) * Math.cos(a * Math.PI / 180) }))); }
-  // PRV : seulement s'ils sont dans le cercle de relaxation (sinon ils réduiraient trop le zoom)
+  // v0.32.1 (Henri) : le PRV utilisé et le centre de la DZ sont toujours dans le cadrage, écran et PDF (hors du cercle par vent fort, ils passaient sous les boutons ou
+  // sous le bandeau du PDF). Les autres PRV : seulement s'ils sont dans le cercle de relaxation (sinon ils réduiraient trop le zoom)
   const inCircle = ll => { if (!sol.relax) return false; const q = Geo.toLocal(sol.prv, ll); return Math.hypot(q.x - sol.relax.c.x, q.y - sol.relax.c.y) <= sol.relax.R; };
-  current.prvs.forEach(p => { if (inCircle(p)) pts.push({ lat: p.lat, lng: p.lng }); });
-  if (current.dz && inCircle(current.dz)) pts.push(current.dz);
+  current.prvs.forEach(p => { if (p.id === sol.prv.id || inCircle(p)) pts.push({ lat: p.lat, lng: p.lng }); });
+  if (current.dz) pts.push(current.dz);
   return pts;
 }
 function freeRect() {
@@ -890,12 +891,13 @@ function freeRect() {
 function freeRects() {
   const A = freeRect(), m = 4;
   let rb = Infinity; A.tops.forEach(q => { if (q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
-  const B = { l: A.l, t: m, r: Math.min(A.r, rb), b: A.b };
+  let tb = m; A.tops.forEach(q => { if (q.left <= A.l && q.right > A.l) tb = Math.max(tb, q.bottom + m); }); // v0.32.1 : boutons du haut à gauche qui dépassent de la colonne (Paramètres, ↶ ↷, nom de zone)
+  const B = { l: A.l, t: tb, r: Math.min(A.r, rb), b: A.b };
   return B.r - B.l >= 120 && B.t < A.t ? [A, B] : [A];
 }
 // Étiquettes (degrés, chiffres, hauteurs…) : leur débord en pixels au-delà de la figure est réservé en plus,
 // sinon le cadrage serré les cache sous les boutons (« 180° » devenu « 80° », 20 nov. 2026)
-const FIT_LABELS = '.glabel span, .vlabel, .hilab b, .barbIn'; /* 26/11 (Henri) : les barbules comptent aussi dans le zoom optimisé */ /* v0.27.1 : le nombre de sorties de l'ouverture haute aussi */
+const FIT_LABELS = '.glabel span, .vlabel, .hilab b, .barbIn, .prv.used, .dzc'; /* v0.32.1 : PRV utilisé et cible de la DZ entiers, pas seulement leur centre */ /* 26/11 (Henri) : les barbules comptent aussi dans le zoom optimisé */ /* v0.27.1 : le nombre de sorties de l'ouverture haute aussi */
 function labelOverhang(x0, x1, y0, y1) {
   const o = { l: 0, r: 0, t: 0, b: 0 }; if (!FIT_LABELS) return o;
   const c = map.getContainer().getBoundingClientRect();

@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 ## Publier une version (ce qui est propre à vecteur-largage)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=0.32.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=0.32.1 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après et en relevant les erreurs JS.
 
 ## Différence voulue avec trace-isv, à ne pas aligner
@@ -40,6 +40,7 @@ La liste des fichiers communs aux 4 applis carte est dans le `CLAUDE.md` du doss
 - **Zone de relaxation** : trait plein cyan = sans les 15 s perpendiculaires (ici c'est un vrai cercle, contrairement à trace-isv) ; pointillés = zone réelle, avec les 15 s.
 - **Ouverture haute des derniers** : prolongation en pointillé noir du vecteur (trait rouge si elle le raccourcirait).
 - « Vect. auto », « ⇅ Sens », « PRV auto », « Garder ce vecteur ». Onglets **Paramètres** et **Zones**.
+- **Cadrage** (⤢ et PDF, `figurePoints`) : le PRV utilisé et le centre de la DZ y sont toujours, même loin du vecteur (choix d'Henri, v0.32.1) ; les autres PRV seulement s'ils sont dans le cercle de relaxation.
 - Hauteurs en « m sol » ; largage en FL ou en m sol, la valeur saisie en dernier est gardée. Vitesse avion saisie en badin.
 
 ## Règles de calcul à ne pas changer
