@@ -3,7 +3,12 @@
 Appli web (PWA, sans serveur ni compilation) qui calcule le vecteur de largage d'un avion de parachutisme : centre de la DZ, PRV, axe face au vent ou imposé par la zone, nombre de sorties et intervalle, zone de relaxation, vents en ligne, PDF.
 En ligne : https://henrinls.github.io/vecteur-largage/ (GitHub Pages, branche main). Auteur et utilisateur : Henri. Textes de l'appli et commentaires en français.
 
-Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré.
+Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré. Le dépôt est **public** : jamais de jeton, de mot de passe ni d'information personnelle, ici ou ailleurs.
+
+## Début de session
+1. Travailler dans le dossier de l'appli, sous-dossier `vecteur-largage/vecteur-largage` (le cloner là s'il n'y est pas), jamais dans un dossier temporaire. Ne pas toucher aux autres fichiers d'Henri à côté.
+2. `git status`, `git pull`, puis lire ce fichier. Modifications non commitées : le dire à Henri avant de continuer.
+3. Copie temporaire trouvée : vérifier que tout y est commité et poussé ; ne la supprimer qu'avec l'accord d'Henri.
 
 ## Rôle des fichiers
 | Fichier | Rôle |
@@ -28,11 +33,11 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 2. Changer `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
    `A=0.31.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 3. Nouveau fichier JS : dans index.html (avec `?v=`) **et** dans `APP_FILES` de sw.js.
-4. `node --check` sur chaque JS modifié.
-5. Essai dans un navigateur sans écran (Playwright), format téléphone, service worker bloqué, prévision simulée : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
-6. Commit « vX.Y.Z : … », push sur main.
-7. Vérifier la publication : `curl -s "https://api.github.com/repos/henrinls/vecteur-largage/actions/runs?per_page=1" | grep -E '"(head_sha|status|conclusion)"'`, puis le numéro dans `app.js` en ligne.
-8. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même.
+4. `node --check` sur chaque JS modifié (node n'est pas installé sur le Mac : prendre celui de Playwright, `playwright/driver/node`).
+5. Essai dans un navigateur sans écran (Playwright, installé dans un dossier jetable, avec le Chrome du Mac), format téléphone, service worker bloqué, prévision simulée : comparer avant / après et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
+6. Commit « vX.Y.Z : … », push sur main (accès GitHub dans le trousseau). Push refusé : le jeton a sans doute expiré, le dire à Henri, ne jamais lui demander de le coller.
+7. Vérifier la publication (gh n'est pas installé) : `curl -s "https://api.github.com/repos/henrinls/vecteur-largage/actions/runs?per_page=1" | grep -E '"(head_sha|status|conclusion)"'`, puis le numéro dans `app.js` en ligne.
+8. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même, ce qui n'a pas pu être testé.
 
 ## Fichiers communs aux applis carte (comparés le 26/12/2026)
 Applis : vecteur-largage, trace-isv, setup-psv, prepo-pa (dépôts henrinls/…).
@@ -42,7 +47,7 @@ Applis : vecteur-largage, trace-isv, setup-psv, prepo-pa (dépôts henrinls/…)
 - geo.js : identique à trace-isv et prepo-pa ; setup-psv a la sienne (`turnGeom`).
 - showmenu.js, bgfiles.js : identiques à setup-psv et prepo-pa ; absents de trace-isv.
 
-Fichier commun modifié : donner à Henri le texte exact à coller dans les sessions des autres applis.
+Fichier commun à modifier : le faire seulement ici, puis donner à Henri le texte exact à coller dans les sessions des autres applis. Ne jamais modifier le dépôt d'une autre appli.
 
 **Différence voulue avec trace-isv, à ne pas aligner** : ici, la prévision d'un vecteur non gardé se retélécharge toute seule au bout d'une heure (`ensureWx`), au retour sur l'appli, au retour du réseau ou à l'ouverture d'une zone. Celle d'un vecteur gardé (`holdWx`) reste figée jusqu'à « Maintenant » ou un changement de date ou d'heure.
 
