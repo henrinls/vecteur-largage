@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.32.3';
+const VERSION = '0.32.4';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -882,7 +882,7 @@ function freeRect() {
   // haut : seuls les boutons du haut situés au-dessus de la zone libre comptent (en paysage, Manœuvre/Zones sont
   // au-dessus de la colonne de gauche : la figure peut monter jusqu'au bas des boutons ronds N/AXE/⤢/⌖)
   let t = m;
-  const tops = [...document.querySelectorAll('#top button, #capInfo')].map(rel).filter(q => q.width);
+  const tops = [...document.querySelectorAll('#top button, #capInfo')].map(e => Object.assign(rel(e), { g: !!e.closest('.leftcol') })).filter(q => q.width);
   tops.forEach(q => { if (q.right > l && q.left < r) t = Math.max(t, q.bottom + m); });
   return { l, t, r, b: H - 22, tops };
 }
@@ -891,10 +891,13 @@ function freeRect() {
 // Le cadrage garde celle qui donne la plus grande figure.
 function freeRects() {
   const A = freeRect(), m = 4;
-  let rb = Infinity; A.tops.forEach(q => { if (q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
-  let tb = m; A.tops.forEach(q => { if (q.left <= A.l && q.right > A.l) tb = Math.max(tb, q.bottom + m); }); // v0.32.1 : boutons du haut à gauche qui dépassent de la colonne (Paramètres, ↶ ↷, nom de zone)
+  let rb = Infinity; A.tops.forEach(q => { if (!q.g && q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
+  let tb = m, lg = A.l; A.tops.forEach(q => { if (q.g && q.right > A.l) { tb = Math.max(tb, q.bottom + m); lg = Math.max(lg, q.right + m); } }); // v0.32.1 : boutons du haut à gauche qui dépassent de la colonne (Paramètres, ↶ ↷, nom de zone)
   const B = { l: A.l, t: tb, r: Math.min(A.r, rb), b: A.b };
-  return B.r - B.l >= 120 && B.t < A.t ? [A, B] : [A];
+  /* v0.32.4 : C = tout en haut, entre les boutons de gauche (leftcol) et ceux de droite. Avant, un bouton de gauche placé après la colonne (↷) passait pour un
+     bouton de droite : B était trop étroite et la bande du haut restait vide, téléphone couché */
+  const C = { l: lg, t: 14, r: B.r, b: A.b }; // 14 px : un drapeau ou un rond entier tient sous le bord de l'écran
+  return [A, B, C].filter(q => q === A || (q.r - q.l >= 120 && q.t < A.t && (q !== C || tb > m)));
 }
 // Étiquettes (degrés, chiffres, hauteurs…) : leur débord en pixels au-delà de la figure est réservé en plus,
 // sinon le cadrage serré les cache sous les boutons (« 180° » devenu « 80° », 20 nov. 2026)
@@ -1175,7 +1178,7 @@ $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.targ
 
 // ---------- Placement des PRV : en touchant la carte ----------
 function syncPlaceBtn() { $('btnPlaceP').classList.toggle('on', placing === 'P'); $('btnPlaceDZ').classList.toggle('on', placing === 'D'); }
-function placeBanner() { if (bannerHeld()) return; if (wiz) return wizBanner(); setBanner(placing === 'P' ? 'Touche la carte pour placer le point de rendez-vous.' : placing === 'D' ? 'Touche la carte pour placer le centre de la DZ (verticale terrain).' : null, true); }
+function placeBanner() { measPause(); if (bannerHeld()) return; if (wiz) return wizBanner(); setBanner(placing === 'P' ? 'Touche la carte pour placer le point de rendez-vous.' : placing === 'D' ? 'Touche la carte pour placer le centre de la DZ (verticale terrain).' : null, true); }
 /* v0.28.0 (26 nov. 2026, Henri) : mise en place guidée d'une nouvelle zone, pas à pas dans le bandeau jaune :
    1. centre de la DZ (toucher la carte ou 📡 Ma position), obligatoire ; 2. PRV, en boucle : « PRV n° 2 ? » → toucher la carte, ou « ✓ Non » (vert) ;
    3. axe imposé par la zone, facultatif (cap ° mag, ou « ✓ Non ») ; 4. zoom optimisé sur la figure dès que le vecteur est calculé.
@@ -1189,7 +1192,7 @@ function bannerBtns(btns) {
 }
 function addWizX() { const b = $('banner'); if (b.querySelector('.bcancel')) return; const c = document.createElement('button'); c.className = 'bcancel'; c.textContent = '✕'; c.title = 'Arrêter'; c.onclick = e => { e.stopPropagation(); cancelPlacing(); toast('Mise en place arrêtée'); }; b.classList.add('hasx'); b.append(c); }
 function wizBanner() {
-  if (meas.active) { setBanner(null); return; } // mesure 📏 en cours : elle a son propre cadre ; la mise en place reprend en la quittant
+  if (measSusp || (meas.active && !placing && !meas.b)) { setBanner(null); return; } // mesure 📏 en cours : elle a son propre cadre ; la mise en place reprend en la quittant
   if (wiz === 'D') { setBanner('Touche la carte pour poser le centre de la DZ (verticale terrain).', true); bannerBtns([{ t: '📡 Ma position', fn: dzGps }]); }
   else if (wiz === 'P') { const n = current.prvs.length; setBanner(n ? `PRV n° ${n + 1} ? Touche la carte pour le poser.` : 'Touche la carte pour poser le point de rendez-vous.', true); if (n) bannerBtns([{ t: '✓ Non', ok: true, fn: () => wizGo('AX') }]); }
   else if (wiz === 'AX') {
@@ -1207,7 +1210,7 @@ function wizGo(step) {
   if (!step) { wizFit = true; setTimeout(() => { if (wizFit) { wizFit = false; if (figurePoints().length) fitFigure(); } }, 6000); } // zoom dès que le vecteur est calculé (6 s au plus)
   syncPlaceBtn(); placeBanner(); redraw();
 }
-function wizResumeBanner() { setBanner('Il manque les points de rendez-vous.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { stopMeasure(); closeSheet(); wizGo(current.dz ? 'P' : 'D'); } }]); }
+function wizResumeBanner() { setBanner('Il manque les points de rendez-vous.', true); bannerBtns([{ t: '▶ Reprendre la mise en place', fn: () => { measSusp = null; closeSheet(); wizGo(current.dz ? 'P' : 'D'); } }]); }
 function dzGps() {
   if (!navigator.geolocation) return toast('Géolocalisation indisponible');
   $('btnDzGps').textContent = '🛰 Recherche…'; toast('Recherche de ta position…');
@@ -1218,14 +1221,14 @@ function setDz(p, how) { current.dz = { lat: p.lat, lng: p.lng }; persist(); fil
 $('btnPlaceDZ').addEventListener('click', () => {
   if (placing === 'D') { placing = null; wiz = null; placeBanner(); syncPlaceBtn(); return; }
   if (!current.id) return toast('Crée d\'abord une zone (＋ Nouvelle zone)');
-  stopMeasure(); wiz = null; placing = 'D'; syncPlaceBtn(); placeBanner(); closeSheet();
+  measSusp = null; wiz = null; placing = 'D'; syncPlaceBtn(); placeBanner(); closeSheet();
 });
 $('btnDzGps').addEventListener('click', () => { if (!current.id) return toast('Crée d\'abord une zone (＋ Nouvelle zone)'); dzGps(); });
 $('btnDzDel').addEventListener('click', async () => { if (!current.dz) return; if (!(await ask('Supprimer le centre de la DZ ?'))) return; current.dz = null; persist(); fillInputs(); redraw(); });
 $('btnPlaceP').addEventListener('click', () => {
   if (placing === 'P') { placing = null; wiz = null; placeBanner(); syncPlaceBtn(); return; }
   if (!current.id) return toast('Crée ou ouvre d\'abord une zone');
-  stopMeasure(); wiz = null; placing = 'P'; syncPlaceBtn(); placeBanner(); closeSheet();
+  measSusp = null; wiz = null; placing = 'P'; syncPlaceBtn(); placeBanner(); closeSheet();
 });
 
 // À l'ouverture d'une zone : vecteur déjà calculé → l'afficher ou mettre à jour à maintenant
@@ -1245,7 +1248,7 @@ async function askOldVector(atStartup) {
 
 // ---------- Mesure : cap et distance entre deux points touchés (dans l'ordre) ----------
 const measLayer = L.layerGroup().addTo(map);
-const meas = { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null };
+var meas = { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null };
 function capDeg(a, b) { // cap initial (orthodromie) de a vers b, en degrés
   const r = Math.PI / 180, f1 = a.lat * r, f2 = b.lat * r, dl = (b.lng - a.lng) * r;
   const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
@@ -1254,6 +1257,16 @@ function capDeg(a, b) { // cap initial (orthodromie) de a vers b, en degrés
 function fmtDist(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2).replace('.', ',')} km`; }
 function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden'); else { b.innerHTML = t; b.classList.remove('hidden'); } }
 var measSusp = null; /* placement mis de côté pendant la mesure 📏 */
+/* v0.32.4 (Henri, 27/12/2026) : poser un point n'efface plus la mesure. Elle se met en pause pendant la pose (ou le calage d'une photo) : ses points restent
+   affichés, la carte et les autres points répondent à la pose, sa consigne inachevée est cachée ; elle reprend ensuite. Seuls 📏 et un changement de zone l'effacent. */
+var measHold = false;
+function measPause(hold) {
+  if (hold !== undefined) measHold = hold;
+  if (!meas || !meas.active) return;
+  const on = !placing && !measHold;
+  map.getContainer().classList.toggle('measuring', on);
+  if (measHold) measBox(null); else if (meas.b) updateMeasure(); else measBox(on ? `Mesure : touche le <b>${meas.a ? '2e' : '1er'} point</b>` : null);
+}
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
@@ -1270,6 +1283,7 @@ $('qMeasure').addEventListener('click', () => {
 const measIcon = L.divIcon({ className: 'measpt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span>' });
 function measMarker(key) {
   const m = L.marker(LL(meas[key]), { draggable: false, icon: measIcon, zIndexOffset: 900 }).addTo(measLayer);
+  m.on('click', ev => { if (!placing && !bannerHeld()) return; L.DomEvent.stopPropagation(ev); map.fire('click', { latlng: L.latLng(meas[key].lat, meas[key].lng) }); }); /* pose en cours : toucher un point de la mesure pose dessus */
   longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } });
   return m;
 }
@@ -1304,7 +1318,7 @@ function snapMeasure(p) {
 function measureClick(p) {
   p = snapMeasure(p);
   if (!meas.a) { meas.a = p; meas.ma = measMarker('a'); measBox('Mesure : touche le <b>2e point</b>'); return; }
-  if (!meas.b) { meas.b = p; meas.mb = measMarker('b'); updateMeasure(); }
+  if (!meas.b) { meas.b = p; meas.mb = measMarker('b'); updateMeasure(); if (wiz && !measSusp) placeBanner(); /* mise en place à l'étape de l'axe : sa question revient */ }
   // une fois les deux points posés, on les déplace au doigt ; un appui sur la carte ne fait rien
 }
 
@@ -1495,7 +1509,7 @@ function zoneReorder(li, handle) {
 function loadZone(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
   current = upgrade(clone(z)); applyProfile(current);
-  resetMarkers(); placing = null; wiz = null; if (!bannerHeld()) setBanner(null); stopMeasure();
+  resetMarkers(); placing = null; wiz = null; if (!bannerHeld()) setBanner(null); measSusp = null; stopMeasure();
   map.setBearing(current.bearing || 0);
   map.setView([current.center.lat, current.center.lng], Math.max(current.zoom || 17, 15));
   closeSheet(); fillInputs(); redraw(); persist();
@@ -1519,7 +1533,7 @@ async function startNewZone(center, zoom) {
   current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
   current.name = n; current.id = 'z' + Date.now(); current.updated = Date.now();
   zones.push(clone(current)); store.set('vl.zones', zones);
-  resetMarkers(); stopMeasure();
+  resetMarkers(); measSusp = null; stopMeasure();
   map.setView([center.lat, center.lng], current.zoom);
   fillInputs(); persist(); closeSheet(); wiz = null; wizGo('D'); /* v0.28.0 : mise en place guidée, centre de la DZ d'abord */
   toast(`« ${n} » créée : pose d'abord le centre de la DZ`);
@@ -2022,5 +2036,5 @@ Undo.init({ toast, ignore: ['vector'], state: () => ({ key: current.id || '', ob
   restore: o => {
     current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() }));
     if (current.params) { PROFILE_KEYS.forEach(k => { if (k in current.params) profile[k] = current.params[k]; }); store.set('vl.profile', profile); zones.forEach(applyProfile); }
-    resetMarkers(); placing = null; measSusp = null; if (!bannerHeld()) setBanner(null); stopMeasure(); fillInputs(); if (wiz) { if (!current.id) wiz = null; else wiz = !current.dz ? 'D' : wiz === 'AX' ? 'AX' : 'P'; placing = wiz === 'AX' ? null : wiz; syncPlaceBtn(); } /* ↶ pendant la mise en place : elle continue à l'étape qui correspond */ /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
+    resetMarkers(); placing = null; const ms = !!measSusp; measSusp = null; if (!bannerHeld()) setBanner(null); fillInputs(); if (wiz) { if (!current.id) wiz = null; else wiz = !current.dz ? 'D' : wiz === 'AX' ? 'AX' : 'P'; placing = wiz === 'AX' ? null : wiz; if (ms && placing) { measSusp = placing; placing = null; } syncPlaceBtn(); } measPause(); /* ↶ pendant la mise en place : elle continue à l'étape qui correspond */ /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
   } });

@@ -26,7 +26,7 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 ## Publier une version (ce qui est propre à vecteur-largage)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=0.32.3 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=0.32.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après et en relevant les erreurs JS.
 
 ## Différence voulue avec trace-isv, à ne pas aligner
@@ -64,9 +64,9 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - **PRV utilisé** (règle commune du glissement) : basculer la classe `used` sur l'élément, jamais de `setIcon`.
 - **Calque retiré puis remis** (règle commune) : `vecHit.attachedEl`.
 - **Fenêtre à texte variable** : jamais ancrée par le bas, sinon ses boutons bougent sous le doigt quand le texte change. Ancrer en haut (`#jumpBox`), ou en haut et en bas avec défilement intérieur (`#windsBox`). Seuls `#toast` et `#measureBox`, sans bouton, sont ancrés en bas.
-- **Rechargement après mise à jour** (règle commune) : il attend qu'aucune question ni aucun travail ne soit en cours (`busyNow()`, v0.31.4). Avant, seule `#dialog` était surveillée : l'appli pouvait se recharger pendant « Nouvelle zone : où ? », un calage de photo ou un import. Nouvelle fenêtre ou tâche à ne pas couper : l'ajouter à `BUSY_WINS` ou à `busyNow()`. Choix de Claude : une mesure ou un placement laissé ouvert retient la mise à jour jusqu'à sa fermeture.
+- **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, mise en place guidée (`wiz`) comprise (v0.31.4).
 - **Nouvel avion** : `AIRCRAFT` et `AC_SHORT` dans app.js, et les deux listes d'index.html.
 - Haut de l'écran sur petit iPhone (375 px) : la colonne de droite (boutons ronds, cartouche du cap) ne rétrécit jamais, c'est le nom de zone à gauche qui se raccourcit (v0.32.0 : ils sortaient de l'écran).
-- Zone libre du cadrage (`freeRects`, variable `tb`) : tenir compte des boutons du haut qui dépassent de la colonne de gauche ; sinon, téléphone couché, la figure passe dessous (v0.32.1).
+- **Mesure** (règle commune) : pendant la mise en place guidée, `wizBanner` se tait tant que la mesure attend un point ; l'étape de l'axe (sans appui sur la carte) revient dès la mesure finie (v0.32.4).
 - **« Vent 0 »** (bouton de test, vent forcé à 0) : retiré en v0.32.0 à la demande d'Henri ; ne pas le remettre sans qu'il le demande. `store.del('vl.zeroWind')` efface l'ancien réglage des téléphones.
 - Liste ignorée d'undo (règle commune) : ici `vector`.
