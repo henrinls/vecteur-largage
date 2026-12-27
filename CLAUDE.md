@@ -17,7 +17,7 @@ Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège r
 | fonds.js, bgfiles.js, terrain.js, tiles.js | fonds de carte et photos géoréférencées ; import GeoTIFF / MBTiles ; projections ; découpage en tuiles |
 | lpmove.js | menu « Déplacer » après un appui long, et place des bandeaux jaunes |
 | mypos.js | point bleu, « Ma position » |
-| undo.js, showmenu.js, pdfview.js, clubs.js | ↶ ↷ ; menu « Affichage » ; aperçu PDF ; liste des centres |
+| undo.js, showmenu.js, pdfview.js, clubs.js | ↶ ↷ ; menu « Affichage », avec les fonds de carte (`#bgBox`, rangé dans `#bgHold`) ; aperçu PDF ; liste des centres |
 | sw.js | service worker : cache de l'appli (`APP_CACHE`) et des tuiles (`TILE_CACHE`) |
 | vendor/ | Leaflet, leaflet-rotate, jsPDF, pdf.js |
 
@@ -26,7 +26,7 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 ## Publier une version (ce qui est propre à vecteur-largage)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=0.32.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=0.33.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après et en relevant les erreurs JS.
 
 ## Différence voulue avec trace-isv, à ne pas aligner
