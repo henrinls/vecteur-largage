@@ -69,4 +69,4 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - Haut de l'écran sur petit iPhone (375 px) : la colonne de droite (boutons ronds, cartouche du cap) ne rétrécit jamais, c'est le nom de zone à gauche qui se raccourcit (v0.32.0 : ils sortaient de l'écran).
 - **Mesure** (règle commune) : pendant la mise en place guidée, `wizBanner` se tait tant que la mesure attend un point ; l'étape de l'axe (sans appui sur la carte) revient dès la mesure finie (v0.32.4).
 - **« Vent 0 »** (bouton de test, vent forcé à 0) : retiré en v0.32.0 à la demande d'Henri ; ne pas le remettre sans qu'il le demande. `store.del('vl.zeroWind')` efface l'ancien réglage des téléphones.
-- Liste ignorée d'undo (règle commune) : ici `vector`.
+- Liste ignorée d'undo (règle commune) : ici `vector` et `offline` (date du hors-ligne).
