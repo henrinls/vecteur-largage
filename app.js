@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.33.1';
+const VERSION = '0.33.2';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -1069,7 +1069,7 @@ function syncQuick() {
   $('qRelax').classList.toggle('on', !!current.show.relax); $('qNm').classList.toggle('on', !!current.show.nm); $('qHi').classList.toggle('on', current.show.hi !== false); $('qTicks').classList.toggle('on', !!current.show.rose);
   $('qRev').classList.toggle('on', !!current.reversed);
   $('qPrv').textContent = 'PRV auto'; $('qPrv').classList.toggle('hidden', !current.prvManual); // n'apparaît qu'après un choix manuel
-  $('qVecAuto').disabled = !vecManual(); /* v0.25.3 : dans le sous-menu du bouton Vecteur, grisé quand rien n'est à la main */ $('qVec').classList.toggle('on', !!vecPopOpen);
+  $('qVecAuto').disabled = !vecManual(); /* v0.25.3 : dans le sous-menu du bouton Ajuster, grisé quand rien n'est à la main */ $('qVec').classList.toggle('on', !!vecPopOpen);
   $('qWinds').classList.toggle('on', !$('windsBox').classList.contains('hidden'));
 }
 function quick(fn, msg) { fn(); syncQuick(); persist(); redraw(); if (msg) toast(msg()); }
@@ -1078,7 +1078,7 @@ $('qHi').addEventListener('click', () => quick(() => { current.show.hi = current
 $('qNm').addEventListener('click', () => { if (!current.dz) return toast('Place d\'abord le centre de la DZ (☰ Zones)'); quick(() => { current.show.nm = !current.show.nm; }, () => current.show.nm ? 'Cercles tous les 0,1 NM autour de la DZ' : 'Cercles NM masqués'); });
 $('qTicks').addEventListener('click', () => quick(() => { current.show.rose = !current.show.rose; }, () => current.show.rose ? 'Rosace en degrés magnétiques autour du vecteur' : 'Rosace masquée'));
 $('qRelax').addEventListener('click', () => quick(() => { current.show.relax = !current.show.relax; }, () => current.show.relax ? 'Zone de relaxation affichée' : 'Zone de relaxation masquée'));
-/* v0.25.3 (Henri, comme trace-isv) : bouton Vecteur → « Vect. auto » et « ⇅ Sens » à droite du bouton ; ⇅ aussi à côté du cap à la main */
+/* v0.25.3 (Henri, comme trace-isv) : bouton Ajuster (« Vecteur » avant la v0.33.2) → « Vect. auto » et « ⇅ Sens » à droite du bouton ; ⇅ aussi à côté du cap à la main */
 var vecPopOpen = false;
 function syncVecPop() { const p = $('vecPop'); p.classList.toggle('hidden', !vecPopOpen); $('qVec').classList.toggle('on', vecPopOpen); if (!vecPopOpen) return;
   const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(r.top + r.height / 2 - 25)}px`; }

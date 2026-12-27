@@ -26,7 +26,7 @@ Dans le code : `current` = zone ouverte, `sol` = résultat du calcul, `prof` = p
 ## Publier une version (ce qui est propre à vecteur-largage)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `vl-app-v…`) et tous les `?v=` (index.html, 17 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=0.33.1 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=0.33.2 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|vl-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après et en relevant les erreurs JS.
 
 ## Différence voulue avec trace-isv, à ne pas aligner
