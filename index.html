@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>vecteur-largage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.33.0">
+<link rel="stylesheet" href="style.css?v=0.33.1">
 </head>
 <body>
 <div id="map"></div>
@@ -47,13 +47,15 @@
 <nav id="quick">
   <button id="qWhen" title="Date, heure, hauteur de largage et d'ouverture du saut"></button>
   <button id="qWinds" title="Tableau des vents">🌬</button>
-  <button id="qVec" title="Vecteur : automatique, ou inverser le sens">Vecteur</button>
+  <div class="qsep"></div>
+  <!-- 27/12/2026 (Henri) : même ordre que trace-isv : conditions, puis Affichage (placé par showmenu.js avant 📏), 📏, ajouter, régler -->
+  <button id="qMeasure" title="Mesurer cap et distance entre deux points">📏</button>
   <button id="qPrv" title="PRV automatique ou choisi à la main">PRV auto</button>
+  <button id="qVec" title="Vecteur : automatique, ou inverser le sens">Vecteur</button>
   <button id="qTicks" title="Rosace en degrés magnétiques autour du vecteur">0°</button>
   <button id="qRelax" title="Afficher / masquer la zone de relaxation">Relax</button>
   <button id="qNm" title="Cercles tous les 0,1 NM (jusqu'à 2 NM) autour du centre de la DZ">NM</button>
   <button id="qHi" title="Prolongation du vecteur si les derniers ouvrent plus haut">Ouv. haute</button>
-  <button id="qMeasure" title="Mesurer cap et distance entre deux points">📏</button>
 </nav>
 
 <div id="jumpBox" class="hidden">
@@ -262,21 +264,21 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=0.33.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.33.0"></script>
-<script src="geo.js?v=0.33.0"></script>
-<script src="undo.js?v=0.33.0"></script>
-<script src="clubs.js?v=0.33.0"></script>
-<script src="wmm.js?v=0.33.0"></script>
-<script src="windpick.js?v=0.33.0"></script>
-<script src="pdfview.js?v=0.33.0"></script>
-<script src="lpmove.js?v=0.33.0"></script>
-<script src="terrain.js?v=0.33.0"></script>
-<script src="tiles.js?v=0.33.0"></script>
-<script src="bgfiles.js?v=0.33.0"></script>
-<script src="fonds.js?v=0.33.0"></script>
-<script src="app.js?v=0.33.0"></script>
-<script src="mypos.js?v=0.33.0"></script>
-<script src="showmenu.js?v=0.33.0"></script>
+<script src="vendor/leaflet.js?v=0.33.1"></script>
+<script src="vendor/leaflet-rotate.js?v=0.33.1"></script>
+<script src="geo.js?v=0.33.1"></script>
+<script src="undo.js?v=0.33.1"></script>
+<script src="clubs.js?v=0.33.1"></script>
+<script src="wmm.js?v=0.33.1"></script>
+<script src="windpick.js?v=0.33.1"></script>
+<script src="pdfview.js?v=0.33.1"></script>
+<script src="lpmove.js?v=0.33.1"></script>
+<script src="terrain.js?v=0.33.1"></script>
+<script src="tiles.js?v=0.33.1"></script>
+<script src="bgfiles.js?v=0.33.1"></script>
+<script src="fonds.js?v=0.33.1"></script>
+<script src="app.js?v=0.33.1"></script>
+<script src="mypos.js?v=0.33.1"></script>
+<script src="showmenu.js?v=0.33.1"></script>
 </body>
 </html>
