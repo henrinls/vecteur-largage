@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.34.0';
+const VERSION = '0.34.1';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -1835,7 +1835,12 @@ async function renderPdfCanvas() {
 
   // ---- Échelle graphique ----
   const by = H - band;
-  const tx = (s2, x, y, c, size, bold, align) => { g.save(); g.font = `${bold ? 700 : 500} ${(size || fs) * u}px -apple-system, Helvetica, Arial, sans-serif`; g.fillStyle = c || '#eee'; g.textBaseline = 'middle'; g.textAlign = align || 'left'; g.fillText(s2, x, y); g.restore(); };
+  /* max : largeur permise. Texte trop long (nom de zone surtout) : réduit jusqu'à 70 %, puis coupé par « … » ; avant, il passait par-dessus la colonne de droite */
+  const tx = (s2, x, y, c, size, bold, align, max) => {
+    const font = k => { g.font = `${bold ? 700 : 500} ${(size || fs) * k * u}px -apple-system, Helvetica, Arial, sans-serif`; };
+    g.save(); font(1);
+    if (max && g.measureText(s2).width > max) { font(Math.max(0.7, max / g.measureText(s2).width * 0.995)); if (g.measureText(s2).width > max) { let t = [...s2]; while (t.length > 1 && g.measureText(t.join('').trimEnd() + '…').width > max) t.pop(); s2 = t.join('').trimEnd() + '…'; } }
+    g.fillStyle = c || '#eee'; g.textBaseline = 'middle'; g.textAlign = align || 'left'; g.fillText(s2, x, y); g.restore(); };
   const mppC = 1 / pxPerM(sol.start);
   const target = W * 0.18 * mppC, nice = [50, 100, 200, 250, 500, 1000, 2000, 5000].reduce((a, b) => (b <= target ? b : a), 50);
   const barW = nice / mppC, sx = 30 * u, sy = by - 28 * u;
@@ -1846,21 +1851,21 @@ async function renderPdfCanvas() {
   // ---- Bandeau d'informations ----
   g.save(); g.fillStyle = 'rgba(12,12,12,.85)'; g.fillRect(0, by, W, band); g.restore();
   const p = current.params;
-  const col1 = 30 * u, col2 = W * 0.5, l0 = by + lh * 1.1;
-  tx(`${current.name}`, col1, l0, '#fff', fs * 1.3, true);
-  tx(`Saut du ${fmtWhen(current.when).replace(' ', ' à ')} · ${wxRec ? wxRec.model : ''}`, col1, l0 + lh * 1.2, '#bbb');
+  const col1 = 30 * u, col2 = W * 0.5, cw1 = col2 - col1 - 14 * u, cw2 = W - col2 - 16 * u, l0 = by + lh * 1.1;
+  tx(`${current.name}`, col1, l0, '#fff', fs * 1.3, true, null, cw1);
+  tx(`Saut du ${fmtWhen(current.when).replace(' ', ' à ')} · ${wxRec ? wxRec.model : ''}`, col1, l0 + lh * 1.2, '#bbb', fs, false, null, cw1);
   const exP = sol.exits || { n: 1 };
-  tx(`Vecteur ${hdg(sol.heading)} · ${fmtInt(sol.length)} m${sol.dzInfo ? ' · vert : ' + dzText(sol) : ''}`, col1, l0 + lh * 2.4, '#fff', fs, true);
-  tx(`${exP.n} sortie${exP.n > 1 ? 's' : ''}${exP.dt ? ` · une toutes les ${fmt1(exP.dt)} s (${fmtInt(exP.s)} m au sol, séparation ${exP.sep} m)` : ''}`, col1, l0 + lh * 3.4, C_PRVUSED, fs, true);
-  tx(`Largage FL${Math.round(sol.flRel)} = ${fmtInt(sol.hRel)} m sol · ouverture ${fmtInt(p.hOpen)} m sol`, col1, l0 + lh * 4.4, C_END, fs, true);
-  tx(`PRV ${sol.prvAuto ? 'automatique' : 'choisi à la main'} · ${sol.why}${current.reversed ? ' · sens inversé' : ''}`, col1, l0 + lh * 5.4, '#ffd400', fs);
+  tx(`Vecteur ${hdg(sol.heading)} · ${fmtInt(sol.length)} m${sol.dzInfo ? ' · vert : ' + dzText(sol) : ''}`, col1, l0 + lh * 2.4, '#fff', fs, true, null, cw1);
+  tx(`${exP.n} sortie${exP.n > 1 ? 's' : ''}${exP.dt ? ` · une toutes les ${fmt1(exP.dt)} s (${fmtInt(exP.s)} m au sol, séparation ${exP.sep} m)` : ''}`, col1, l0 + lh * 3.4, C_PRVUSED, fs, true, null, cw1);
+  tx(`Largage FL${Math.round(sol.flRel)} = ${fmtInt(sol.hRel)} m sol · ouverture ${fmtInt(p.hOpen)} m sol`, col1, l0 + lh * 4.4, C_END, fs, true, null, cw1);
+  tx(`PRV ${sol.prvAuto ? 'automatique' : 'choisi à la main'} · ${sol.why}${current.reversed ? ' · sens inversé' : ''}`, col1, l0 + lh * 5.4, '#ffd400', fs, false, null, cw1);
   [
     `Vent de largage : ${hdg(sol.windRel.dir)} ${Math.round(sol.windRel.spd * KT)} kt (${fmt1(sol.windRel.spd)} m/s) · ${acName()} ${Math.round(p.acMs * KT)} kt badin (${Math.round(sol.tas * KT)} kt vraie)`,
     `Chute ${p.vff} m/s · perte à l'ouverture ${p.openLoss} m`,
     `${p.perpTime} s perpendiculaire (sauf le dernier) · sous voile Vh ${fmt1((+p.vz) * (+p.glide))} m/s, Vz ${fmt1(+p.vz)} m/s (finesse ${fmt1(+p.glide)})`,
     `Arrivée au PRV à ${p.hMin} m minimum · terrain ${Math.round(sol.elev)} m`,
     `Déclinaison ${fmt1(sol.decl)}° · vents détaillés en page 2`
-  ].forEach((s2, i) => tx(s2, col2, l0 + i * lh, '#eee'));
+  ].forEach((s2, i) => tx(s2, col2, l0 + i * lh, '#eee', fs, false, null, cw2));
   tx(`${bgCredit()} · prévision ${wxRec ? wxRec.model : ''} via Open-Meteo · vecteur-largage v${VERSION}`, W - 20 * u, H - 10 * u, '#888', 8, false, 'right');
 
   return { canvas: cv, landscape, fails };
