@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>vecteur-largage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.34.2">
+<link rel="stylesheet" href="style.css?v=0.35.0">
 </head>
 <body>
 <div id="map"></div>
@@ -130,7 +130,8 @@
     <p class="hint">1, 2 ou 4 PRV. Par défaut l'appli prend le plus au vent (vent moyen près du sol, hauteur réglable dans les Paramètres). Appui court sur un PRV : le prendre comme référence ; appui long : le glisser pour le déplacer, ou relâcher pour le menu (Déplacer, Utiliser, Supprimer) ; « PRV auto » (à gauche de la carte) pour revenir au choix automatique.</p>
 
     <h3>Centre de la DZ (verticale terrain)</h3>
-    <div class="grid2"><button id="btnPlaceDZ">📍 Toucher la carte</button><button id="btnDzGps">🛰 Ma position (GPS)</button></div>
+    <div class="grid2"><button id="btnPlaceDZ">📍 Toucher la carte</button><button id="btnDzCoord">⌨ Coordonnées</button></div>
+    <div class="row"><button id="btnDzGps" class="wide">🛰 Ma position (GPS)</button></div>
     <p class="hint" id="dzInfo"></p>
     <button id="btnDzDel" class="wide hidden">✕ Supprimer le centre de la DZ</button>
     <p class="hint">Sert à annoncer où est le point vert par rapport à la verticale du terrain : nautiques avant (le long de l'axe) et décalage de l'axe (au point cardinal près). Appui long sur le centre pour le déplacer.</p>
@@ -264,21 +265,21 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=0.34.2"></script>
-<script src="vendor/leaflet-rotate.js?v=0.34.2"></script>
-<script src="geo.js?v=0.34.2"></script>
-<script src="undo.js?v=0.34.2"></script>
-<script src="clubs.js?v=0.34.2"></script>
-<script src="wmm.js?v=0.34.2"></script>
-<script src="windpick.js?v=0.34.2"></script>
-<script src="pdfview.js?v=0.34.2"></script>
-<script src="lpmove.js?v=0.34.2"></script>
-<script src="terrain.js?v=0.34.2"></script>
-<script src="tiles.js?v=0.34.2"></script>
-<script src="bgfiles.js?v=0.34.2"></script>
-<script src="fonds.js?v=0.34.2"></script>
-<script src="app.js?v=0.34.2"></script>
-<script src="mypos.js?v=0.34.2"></script>
-<script src="showmenu.js?v=0.34.2"></script>
+<script src="vendor/leaflet.js?v=0.35.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.35.0"></script>
+<script src="geo.js?v=0.35.0"></script>
+<script src="undo.js?v=0.35.0"></script>
+<script src="clubs.js?v=0.35.0"></script>
+<script src="wmm.js?v=0.35.0"></script>
+<script src="windpick.js?v=0.35.0"></script>
+<script src="pdfview.js?v=0.35.0"></script>
+<script src="lpmove.js?v=0.35.0"></script>
+<script src="terrain.js?v=0.35.0"></script>
+<script src="tiles.js?v=0.35.0"></script>
+<script src="bgfiles.js?v=0.35.0"></script>
+<script src="fonds.js?v=0.35.0"></script>
+<script src="app.js?v=0.35.0"></script>
+<script src="mypos.js?v=0.35.0"></script>
+<script src="showmenu.js?v=0.35.0"></script>
 </body>
 </html>

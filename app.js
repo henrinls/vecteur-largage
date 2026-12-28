@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.34.2';
+const VERSION = '0.35.0';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -970,7 +970,7 @@ function updateInfo() {
       (sol.canopyWind.spd >= sol.Va ? ' : impossible de remonter au vent sous voile, il faut ouvrir au vent du PRV' : '');
   } else if (sol && sol.err) t = sol.err;
   $('axisInfo').textContent = t;
-  $('dzInfo').textContent = current.dz ? (sol && sol.ok && sol.dzInfo ? 'Point vert : ' + dzText(sol) + '.' : 'Centre de la DZ placé.') : 'Pas encore de centre de DZ : les distances en nautiques ne s\'affichent pas.';
+  $('dzInfo').textContent = current.dz ? (sol && sol.ok && sol.dzInfo ? 'Point vert : ' + dzText(sol) + '.' : 'Centre de la DZ placé.') + ` Coordonnées : ${fmtPos(current.dz)}.` : 'Pas encore de centre de DZ : les distances en nautiques ne s\'affichent pas.';
   $('btnDzDel').classList.toggle('hidden', !current.dz);
   const ex = sol && sol.ok && sol.exits;
   // Panneau 🕑 volontairement court (Henri, 19/11/2026) : nombre de sorties et alerte vent sous voile ; le détail est dans l'onglet Zones (axisInfo)
@@ -1188,7 +1188,7 @@ $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.targ
 function syncPlaceBtn() { $('btnPlaceP').classList.toggle('on', placing === 'P'); $('btnPlaceDZ').classList.toggle('on', placing === 'D'); }
 function placeBanner() { measPause(); if (typeof Undo !== 'undefined') Undo.later(); /* ouvrir, avancer ou fermer une pose est une action (undoMode) */ if (bannerHeld()) return; if (wiz) return wizBanner(); setBanner(placing === 'P' ? 'Touche la carte pour placer le point de rendez-vous.' : placing === 'D' ? 'Touche la carte pour placer le centre de la DZ (verticale terrain).' : null, true); }
 /* v0.28.0 (26 nov. 2026, Henri) : mise en place guidée d'une nouvelle zone, pas à pas dans le bandeau jaune :
-   1. centre de la DZ (toucher la carte ou 📡 Ma position), obligatoire ; 2. PRV, en boucle : « PRV n° 2 ? » → toucher la carte, ou « ✓ Non » (vert) ;
+   1. centre de la DZ (toucher la carte, ⌨ Coordonnées ou 📡 Ma position), obligatoire ; 2. PRV, en boucle : « PRV n° 2 ? » → toucher la carte, ou « ✓ Non » (vert) ;
    3. axe imposé par la zone, facultatif (cap ° mag, ou « ✓ Non ») ; 4. zoom optimisé sur la figure dès que le vecteur est calculé.
    Le ✕ arrête ; une zone sans PRV propose « Reprendre la mise en place ». Piège : wiz survit à la mesure 📏 (placing mis de côté), pas à l'ouverture d'une zone. */
 let wiz = null, wizFit = false; // wiz : null | 'D' | 'P' | 'AX'
@@ -1201,7 +1201,7 @@ function bannerBtns(btns) {
 function addWizX() { const b = $('banner'); if (b.querySelector('.bcancel')) return; const c = document.createElement('button'); c.className = 'bcancel'; c.textContent = '✕'; c.title = 'Arrêter'; c.onclick = e => { e.stopPropagation(); cancelPlacing(); toast('Mise en place arrêtée'); }; b.classList.add('hasx'); b.append(c); }
 function wizBanner() {
   if (measSusp || (meas.active && !placing && !meas.b)) { setBanner(null); return; } // mesure 📏 en cours : elle a son propre cadre ; la mise en place reprend en la quittant
-  if (wiz === 'D') { setBanner('Touche la carte pour poser le centre de la DZ (verticale terrain).', true); bannerBtns([{ t: '📡 Ma position', fn: dzGps }]); }
+  if (wiz === 'D') { setBanner('Touche la carte pour poser le centre de la DZ (verticale terrain).', true); bannerBtns([{ t: '⌨ Coordonnées', fn: dzCoords }, { t: '📡 Ma position', fn: dzGps }]); }
   else if (wiz === 'P') { const n = current.prvs.length; setBanner(n ? `PRV n° ${n + 1} ? Touche la carte pour le poser.` : 'Touche la carte pour poser le point de rendez-vous.', true); if (n) bannerBtns([{ t: '✓ Non', ok: true, fn: () => wizGo('AX') }]); }
   else if (wiz === 'AX') {
     if (bannerOwn && $('banner').querySelector('.bin')) return; /* v0.31.3 : déjà affiché, ne pas le refaire à chaque redessin (le cap en cours de saisie était effacé) */
@@ -1225,6 +1225,17 @@ function dzGps() {
   navigator.geolocation.getCurrentPosition(pos => { $('btnDzGps').textContent = '🛰 Ma position (GPS)'; if (placing === 'D') placing = null; setDz({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'à ta position'); },
     () => { $('btnDzGps').textContent = '🛰 Ma position (GPS)'; toast('Position refusée ou indisponible'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
+/* 28/12/2026 (Henri) : centre de la DZ tapé au clavier, comme « ⌨ Coordonnées » de trace-isv. Texte pas compris : la question revient avec ce qui était tapé. */
+async function dzCoords() {
+  const help = 'Coordonnées du centre de la DZ : degrés décimaux (44.3078 1.0811), degrés et minutes (N 44°18,468\' E 001°04,865\') ou degrés, minutes, secondes (44°18\'28" N 1°04\'52" E).';
+  let t = '', bad = false;
+  for (;;) {
+    t = await ask((bad ? 'Coordonnées non comprises, à corriger. ' : '') + help, t); if (!t || !String(t).trim()) return;
+    const c = parseCoords(t); if (!c) { bad = true; continue; }
+    if (placing === 'D') placing = null; syncPlaceBtn(); placeBanner(); closeSheet(); map.setView(LL(c), Math.max(map.getZoom(), 14), { animate: false }); setDz(c, 'aux coordonnées tapées'); return;
+  }
+}
+const fmtPos = p => { const f = (v, pos, neg, n) => { let m = Math.round(Math.abs(v) * 60000), d = Math.floor(m / 60000); m -= d * 60000; return `${v < 0 ? neg : pos} ${String(d).padStart(n, '0')}°${(m / 1000).toFixed(3).padStart(6, '0').replace('.', ',')}'`; }; return `${f(p.lat, 'N', 'S', 2)} ${f(p.lng, 'E', 'O', 3)}`; };
 function setDz(p, how) { current.dz = { lat: p.lat, lng: p.lng }; persist(); fillInputs(); redraw(); toast(`Centre de la DZ placé ${how}. Appui long dessus pour le déplacer.`); if (wiz === 'D') wizGo('P'); }
 $('btnPlaceDZ').addEventListener('click', () => {
   if (placing === 'D') { placing = null; wiz = null; placeBanner(); syncPlaceBtn(); return; }
@@ -1232,6 +1243,7 @@ $('btnPlaceDZ').addEventListener('click', () => {
   measSusp = null; wiz = null; placing = 'D'; syncPlaceBtn(); placeBanner(); closeSheet();
 });
 $('btnDzGps').addEventListener('click', () => { if (!current.id) return toast('Crée d\'abord une zone (＋ Nouvelle zone)'); dzGps(); });
+$('btnDzCoord').addEventListener('click', () => { if (!current.id) return toast('Crée d\'abord une zone (＋ Nouvelle zone)'); dzCoords(); });
 $('btnDzDel').addEventListener('click', async () => { if (!current.dz) return; if (!(await ask('Supprimer le centre de la DZ ?'))) return; current.dz = null; persist(); fillInputs(); redraw(); });
 $('btnPlaceP').addEventListener('click', () => {
   if (placing === 'P') { placing = null; wiz = null; placeBanner(); syncPlaceBtn(); return; }
@@ -1577,6 +1589,7 @@ function parseCoords(s0) {
   const ok = (lat, lng) => (isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat, lng } : null;
   const d = s.replace(/[,;]/g, ' ').trim().split(/\s+/);
   if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) return ok(+d[0], +d[1]);
+  const fr = /^(-?\d+),(\d+)(?:\s*;\s*|\s+)(-?\d+),(\d+)$/.exec(s); if (fr) return ok(+(fr[1] + '.' + fr[2]), +(fr[3] + '.' + fr[4])); /* virgules décimales : 44,3078 1,0811 */
   const mg = s.replace(/\s+/g, '').toUpperCase();
   if (typeof mgrs !== 'undefined' && /^\d{1,2}[C-HJ-NP-X][A-HJ-NP-Z]{2}(\d\d){1,5}$/.test(mg)) { try { const q = mgrs.toPoint(mg); return ok(q[1], q[0]); } catch (e) { return null; } }
   s = s.replace(/(\d),(\d)/g, '$1.$2').toUpperCase().replace(/W/g, 'O').replace(/''|’’|′′/g, '"');
