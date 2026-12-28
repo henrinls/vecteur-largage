@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.34.1';
+const VERSION = '0.34.2';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -59,13 +59,14 @@ async function wxFetch(z, date) {
   // Essais : modèle prévu, puis requête allégée, puis ECMWF (secours mondial)
   const ec = wxSource('9999-12-31'), tries = [[src, false], [src, true]].concat(src.kind === 'mf' ? [[ec, false]] : []);
   for (const [s2, minimal] of tries) {
-    try { r = await fetch(wxUrl(c.lat, c.lng, date, s2, minimal)); if (r.ok) { js = await r.json(); used = s2; break; } } catch (e) { r = null; if (navigator.onLine === false) break; }
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000); /* 28/12/2026 : réseau figé, abandon après 20 s */
+    try { r = await fetch(wxUrl(c.lat, c.lng, date, s2, minimal), { signal: ac.signal }); if (r.ok) { js = await r.json(); used = s2; break; } } catch (e) { r = null; if (navigator.onLine === false || ac.signal.aborted) break; } finally { clearTimeout(tm); }
   }
   if (!js || !js.hourly) throw new Error(r ? 'HTTP ' + r.status : 'réseau');
-  const rec = { date, fetched: Date.now(), model: used.name, elev: js.elevation, hourly: js.hourly, rh: Object.keys(js.hourly).some(k => /^relative_humidity/.test(k)) };
+  const rec = { date, fetched: Date.now(), model: used.name, elev: js.elevation, hourly: js.hourly, lat: c.lat, lng: c.lng, rh: Object.keys(js.hourly).some(k => /^relative_humidity/.test(k)) };
   const k = wxKey(z.id, date); wxMem[k] = rec; store.set(k, rec);
   // ménage : on ne garde que les 4 derniers jours téléchargés de chaque zone
-  try { const keepDay = z.vector && z.vector.when ? wxKey(z.id, z.vector.when.slice(0, 10)) : null; Object.keys(localStorage).filter(x => x.startsWith(`vl.wx.${z.id || 'tmp'}.`) && x !== keepDay).sort().slice(0, -4).forEach(x => store.del(x)); } catch (e) {}
+  try { const keep = [k, z.when, z.vector && z.vector.when].map((w, i) => (i ? (w ? wxKey(z.id, w.slice(0, 10)) : null) : w)); Object.keys(localStorage).filter(x => x.startsWith(`vl.wx.${z.id || 'tmp'}.`) && !keep.includes(x)).sort().slice(0, -4).forEach(x => store.del(x)); } catch (e) {}
   if (typeof js.elevation === 'number') { z.elevAuto = Math.round(js.elevation); }
   return rec;
 }
@@ -288,7 +289,9 @@ function projection(Vair, vff) {
 // de l'avion. Intervalle = séparation ÷ vitesse sol (règle pratique), arrondi à la seconde au-dessus.
 // (Avant v0.9.2 : on exigeait la séparation dès la sortie, pendant la projection du premier → 13 s au lieu de 7 s par vent nul.)
 function exitsOn(sol, prof, p) {
-  const sep = +p.sep || 300, u = sol.u, wr = windAt(prof, sol.hRel), Vg = sol.tas + wr.u * u.x + wr.v * u.y; // vitesse sol le long de l'axe
+  const sep = +p.sep || 300, u = sol.u, wr = windAt(prof, sol.hRel), cross = wr.u * u.y - wr.v * u.x;
+  /* 28/12/2026 : vent de travers (axe imposé, cap à la main) : l'avion se met en crabe pour tenir l'axe et avance moins vite ; même formule que trace-isv (Calc.groundSpeed) */
+  const Vg = Math.sqrt(Math.max(0, sol.tas * sol.tas - cross * cross)) + wr.u * u.x + wr.v * u.y; // vitesse sol le long de l'axe
   if (!(Vg > 3)) return { n: 1, dt: null, s: null, Vg, sep };
   const D = Math.ceil(sep / Vg - 1e-9), sp = Vg * D;
   return { n: Math.floor(sol.length / sp + 1e-6) + 1, dt: D, s: sp, Vg, sep };
@@ -828,12 +831,12 @@ function prvTap(id) {
    appui long puis glisser ; appui long relâché sans glisser → menu « ✥ Déplacer » / « Utiliser comme référence » / « 🗑 Supprimer ». Avant : fenêtre Utiliser / Supprimer seulement. */
 function prvDrag(m, id) {
   const pr = () => current.prvs.find(x => x.id === id);
-  const onMove = ll => { const p = pr(); if (!p) return; p.lat = ll.lat; p.lng = ll.lng; draw(true); }, onEnd = () => { persist(); redraw(); };
+  const onMove = ll => { const p = pr(); if (!p) return; p.lat = ll.lat; p.lng = ll.lng; draw(true); }, onEnd = () => { persist(); redraw(); ensureWx(false); };
   longPressDrag(m, onMove, onEnd);
   m._lpMenu = P => {
     const used = sol && sol.prv && sol.prv.id === id, it = [{ label: '✥ Déplacer', fn: () => LPMove.pick(null, ll => LPMove.replay(m, P, ll, onMove, onEnd)) }];
     if (!used) it.push({ label: '◎ Utiliser comme référence', fn: () => { current.prvManual = id; current.offsetManual = null; persist(); redraw(); toast('PRV choisi à la main. « PRV auto » pour revenir au choix automatique.'); } });
-    it.push({ label: '🗑 Supprimer', fn: async () => { if (!(await ask('Supprimer ce point de rendez-vous ?'))) return; current.prvs = current.prvs.filter(x => x.id !== id); if (current.prvManual === id) current.prvManual = null; persist(); redraw(); } });
+    it.push({ label: '🗑 Supprimer', fn: async () => { if (!(await ask('Supprimer ce point de rendez-vous ?'))) return; if (used) { current.offsetManual = null; current.tManual = null; } /* 28/12/2026 : un vecteur déplacé à la main l'était par rapport à ce PRV */ current.prvs = current.prvs.filter(x => x.id !== id); if (current.prvManual === id) current.prvManual = null; persist(); redraw(); } });
     return it;
   };
 }
@@ -1018,7 +1021,7 @@ function fillInputs(only) {
   $('zoneName').textContent = current.name + (current.id ? '' : ' (non enregistrée)');
 }
 HYP.concat(['hOpen', 'hOpenLast']).forEach(k => {
-  $('p_' + k).addEventListener('input', e => { const v = numIn(e.target); if (isNaN(v)) return; setParam(k, v); persist(); redraw(); });
+  $('p_' + k).addEventListener('input', e => { const v = numIn(e.target); if (isNaN(v) || v < 0) return; setParam(k, v); persist(); redraw(); });
   $('p_' + k).addEventListener('blur', () => fillInputs(true));
 });
 // Sous voile : on saisit la vitesse horizontale et la vitesse verticale ; la finesse (gardée pour le calcul) = Vh ÷ Vz
@@ -1045,13 +1048,13 @@ function fillAc() {
   if (document.activeElement !== $('p_acKt')) $('p_acKt').value = Math.round(ms * KT);
   if (document.activeElement !== $('p_acMs')) $('p_acMs').value = fmt1(ms);
 }
-$('p_acKt').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v)) return; setParam('acType', 'manual'); setParam('acMs', Math.round(v / KT * 10) / 10); current.offsetManual = null; persist(); redraw(); fillAc(); });
-$('p_acMs').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v)) return; setParam('acType', 'manual'); setParam('acMs', v); current.offsetManual = null; persist(); redraw(); fillAc(); });
+$('p_acKt').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || v <= 0) { fillAc(); return; } setParam('acType', 'manual'); setParam('acMs', Math.round(v / KT * 10) / 10); current.offsetManual = null; persist(); redraw(); fillAc(); });
+$('p_acMs').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || v <= 0) { fillAc(); return; } setParam('acType', 'manual'); setParam('acMs', v); current.offsetManual = null; persist(); redraw(); fillAc(); });
 ['p_acKt', 'p_acMs'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); }));
-function setRel(mode, v) { if (isNaN(v)) return; setParam('relMode', mode); setParam(mode === 'FL' ? 'relFL' : 'relAGL', v); current.offsetManual = null; persist(); redraw(); setTimeout(() => fillInputs(true), 0); }
+function setRel(mode, v) { if (isNaN(v) || v <= 0) { fillInputs(true); return; } setParam('relMode', mode); setParam(mode === 'FL' ? 'relFL' : 'relAGL', v); current.offsetManual = null; persist(); redraw(); setTimeout(() => fillInputs(true), 0); }
 ['p_relFL', 'j_relFL'].forEach(id => $(id).addEventListener('change', e => setRel('FL', numIn(e.target))));
 ['p_relAGL', 'j_relAGL'].forEach(id => $(id).addEventListener('change', e => setRel('AGL', numIn(e.target))));
-$('j_hOpen').addEventListener('change', e => { const v = numIn(e.target); if (!isNaN(v)) { setParam('hOpen', v); persist(); redraw(); fillInputs(true); } });
+$('j_hOpen').addEventListener('change', e => { const v = numIn(e.target); if (!(v > 0)) fillInputs(true); else { setParam('hOpen', v); persist(); redraw(); fillInputs(true); } });
 ['p_relFL', 'p_relAGL', 'j_relFL', 'j_relAGL', 'j_hOpen'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); }));
 
 // ---------- Onglet Zones : axe imposé, altitude du terrain, ancien vecteur ----------
@@ -1081,7 +1084,7 @@ $('qRelax').addEventListener('click', () => quick(() => { current.show.relax = !
 /* v0.25.3 (Henri, comme trace-isv) : bouton Ajuster (« Vecteur » avant la v0.33.2) → « Vect. auto » et « ⇅ Sens » à droite du bouton ; ⇅ aussi à côté du cap à la main */
 var vecPopOpen = false;
 function syncVecPop() { const p = $('vecPop'); p.classList.toggle('hidden', !vecPopOpen); $('qVec').classList.toggle('on', vecPopOpen); if (!vecPopOpen) return;
-  const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(r.top + r.height / 2 - 25)}px`; }
+  const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - 25, innerHeight - p.offsetHeight - 8)))}px`; } /* 28/12/2026 : téléphone couché, le dernier bouton sortait de l'écran */
 function closeVecPop() { if (vecPopOpen) { vecPopOpen = false; syncVecPop(); } }
 $('qVec').addEventListener('click', () => { vecPopOpen = !vecPopOpen; syncQuick(); syncVecPop(); });
 document.addEventListener('pointerdown', e => { if (vecPopOpen && !$('vecPop').contains(e.target) && e.target !== $('qVec')) closeVecPop(); }, true);
@@ -1108,15 +1111,20 @@ function wxStatus(rec, when) {
   const ok = (rec.hourly.time || []).includes(when);
   return `${rec.model.split(' (')[0]} · prévision du ${st}${Date.now() - rec.fetched > 3 * 3600e3 ? ' <b class="warn">(ancienne : mets à jour si tu as du réseau)</b>' : ''}${ok ? '' : ' <b class="warn">(pas de donnée à cette heure)</b>'}`;
 }
-let wxBusy = false;
+let wxBusy = null;
+/* 28/12/2026 : PRV posé ou déplacé à plus de 2 km environ du point de la prévision : elle ne vaut plus (vent, altitude du terrain) */
+function wxMoved(r) { if (!r || typeof r.lat !== 'number' || !current.prvs.length) return false; const c = prvCentroid(current); return Math.abs(r.lat - c.lat) > 0.02 || Math.abs(r.lng - c.lng) > 0.02; }
 async function ensureWx(force, date) {
   date = date || current.when.slice(0, 10);
   const have = wxCached(current.id, date);
-  if (have && !force && (current.holdWx || (Date.now() - have.fetched < 3600e3 && have.rh !== undefined))) return have; /* prévision d'avant l'humidité (rh absent) : retéléchargée */ // vecteur gardé : prévision figée
-  if (wxBusy) return have; wxBusy = true; $('wxInfo').innerHTML = 'Téléchargement de la prévision…';
+  if (have && !force && (current.holdWx || (Date.now() - have.fetched < 3600e3 && have.rh !== undefined && !wxMoved(have)))) return have; /* prévision d'avant l'humidité (rh absent) : retéléchargée */ // vecteur gardé : prévision figée
+  /* 28/12/2026 : zone ou jour changé pendant un téléchargement → on attend sa fin, puis on demande la bonne prévision (avant : jamais demandée) */
+  const c0 = current.prvs.length ? prvCentroid(current) : { lat: 0, lng: 0 }, what = `${current.id}|${date}|${c0.lat.toFixed(2)}|${c0.lng.toFixed(2)}`, z0 = current.id;
+  if (wxBusy) { const b = wxBusy; if (b.what === what) return b.p; await b.p; return current.id === z0 ? ensureWx(false, date) : wxCached(z0, date); }
+  let done; wxBusy = { what, p: new Promise(r => { done = r; }) }; $('wxInfo').innerHTML = 'Téléchargement de la prévision…';
   try { const r = await wxFetch(current, date); delete wxFailed[date]; persist(); return r; }
   catch (e) { wxFailed[date] = true; toast(have ? 'Pas de réseau : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : 'Prévision impossible à télécharger (réseau ?)'); return have; }
-  finally { wxBusy = false; redraw(); setTimeout(() => fillInputs(true), 0); syncJump(); }
+  finally { wxBusy = null; done(wxCached(z0, date)); redraw(); setTimeout(() => fillInputs(true), 0); syncJump(); }
 }
 function setWhen(w) { current.holdWx = false; current.when = w; setTimeout(() => { try { syncTUse(); } catch (e) { } }, 0); current.offsetManual = null; persist(); redraw(); syncJump(); ensureWx(false); }
 $('qWhen').addEventListener('click', () => { const b = $('jumpBox'); b.style.left = Math.round(Math.max($('quick').getBoundingClientRect().right, ...[...$('quick').querySelectorAll('button')].map(x => x.getBoundingClientRect().right)) + 6) + 'px'; /* boutons, pas la colonne (bug flex-wrap de Safari) */ b.classList.toggle('hidden'); }); // fenêtre calée à droite de la colonne, quelle que soit sa largeur
@@ -1236,11 +1244,12 @@ $('btnPlaceP').addEventListener('click', () => {
 // ne doit pas reposer la question (bug : il fallait répondre deux fois).
 const keptKey = () => 'vl.kept.' + (current.id || 'tmp');
 async function askOldVector(atStartup) {
-  const v = current.vector, now = nowWhen();
+  /* 28/12/2026 : la date du saut est celle de la zone (current.when). Celle du vecteur retardait d'un réglage : un saut réglé à J+2 revenait à aujourd'hui sans rien dire. */
+  const now = nowWhen(), v = current.vector || current.when > now ? { when: current.when } : null;
   if (!v || !v.when || v.when === now) { current.when = now; current.holdWx = false; return; }
   if (atStartup) { let k = null; try { k = JSON.parse(sessionStorage.getItem(keptKey()) || 'null'); } catch (e) {}
     if (k && k.when === v.when && Date.now() - k.t < 600e3) { current.when = v.when; current.holdWx = true; return; } }
-  const r = await ask(`Un vecteur de largage est enregistré pour cette zone (saut du ${fmtWhen(v.when)}).`, undefined, null, 'Mettre à jour à maintenant', 'Garder ce vecteur');
+  const r = await ask(`${current.vector ? 'Un vecteur de largage est enregistré' : 'Un saut est prévu'} pour cette zone (saut du ${fmtWhen(v.when)}).`, undefined, null, 'Mettre à jour à maintenant', current.vector ? 'Garder ce vecteur' : 'Garder cette date');
   if (r !== true) { try { sessionStorage.setItem(keptKey(), JSON.stringify({ when: v.when, t: Date.now() })); } catch (e) {}
     current.when = v.when; current.holdWx = true; persist(); redraw(); syncJump(); return; } // gardé tel quel, avec sa date et son heure
   current.holdWx = false; current.when = now; persist(); redraw(); syncJump(); ensureWx(true);
@@ -1473,7 +1482,7 @@ function renderZones() {
       if (!(await ask(`Supprimer « ${z.name} » ?`))) return;
       zones = zones.filter(x => x.id !== z.id); store.set('vl.zones', zones); Fonds.dropZone(z); /* photos géoréférencées et fonds importés de la zone */
       if (current.id === z.id) { // la zone affichée disparaît : carte vide, au même endroit
-        current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
+        leaveModes(); measSusp = null; stopMeasure(); current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
         resetMarkers(); placing = null; wiz = null; persist(); fillInputs(); redraw();
       }
       renderZones();
@@ -1513,8 +1522,11 @@ function zoneReorder(li, handle) {
   };
   handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
 }
+/* 28/12/2026 : changer de zone ferme le choix du point des vents, faits pour la zone d'avant */
+function leaveModes() { if (typeof WindPick !== 'undefined') WindPick.reset(); }
 function loadZone(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
+  leaveModes();
   current = upgrade(clone(z)); applyProfile(current);
   resetMarkers(); placing = null; wiz = null; if (!bannerHeld()) setBanner(null); measSusp = null; stopMeasure();
   map.setBearing(current.bearing || 0);
@@ -1537,7 +1549,7 @@ async function askZoneName(msg) {
 async function startNewZone(center, zoom) {
   $('nzDlg').classList.add('hidden');
   const n = await ask('Nom de la nouvelle zone (ex. Bouloc) :', ''); if (!n) return;
-  current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
+  leaveModes(); current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
   current.name = n; current.id = 'z' + Date.now(); current.updated = Date.now();
   zones.push(clone(current)); store.set('vl.zones', zones);
   resetMarkers(); measSusp = null; stopMeasure();
@@ -1552,24 +1564,29 @@ $('nzHere').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Géolocalisation indisponible');
   $('nzHere').textContent = '📍 Recherche de ta position…';
   navigator.geolocation.getCurrentPosition(pos => {
-    $('nzHere').textContent = '📍 Ma position';
+    $('nzHere').textContent = '📍 Ma position'; if ($('nzDlg').classList.contains('hidden')) return; /* 28/12/2026 : fenêtre fermée entre-temps */
     startNewZone({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 17);
   }, () => { $('nzHere').textContent = '📍 Ma position'; toast('Position refusée ou indisponible'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 });
 
 // ---------- Recherche ----------
-function parseCoords(s) {
-  const d = s.replace(/,/g, ' ').trim().split(/\s+/);
-  if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) {
-    const lat = +d[0], lng = +d[1]; if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
-  }
-  const m = s.match(/(\d+)[°\s]+(\d+)['’\s]+([\d.]+)?["”\s]*([NS])[\s,]+(\d+)[°\s]+(\d+)['’\s]+([\d.]+)?["”\s]*([EWO])/i);
-  if (m) {
-    const lat = (+m[1] + m[2] / 60 + (+m[3] || 0) / 3600) * (/s/i.test(m[4]) ? -1 : 1);
-    const lng = (+m[5] + m[6] / 60 + (+m[7] || 0) / 3600) * (/[wo]/i.test(m[8]) ? -1 : 1);
-    return { lat, lng };
-  }
-  return null;
+/* 28/12/2026, même fonction dans les quatre applis carte : degrés décimaux, minutes décimales, secondes (", '' ou sans signe), MGRS si la
+   bibliothèque est là. Une partie du texte pas comprise → null, jamais une position devinée (avant : secondes ignorées, 950 m d'écart). */
+function parseCoords(s0) {
+  let s = String(s0 || '').trim(); if (!s) return null;
+  const ok = (lat, lng) => (isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat, lng } : null;
+  const d = s.replace(/[,;]/g, ' ').trim().split(/\s+/);
+  if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) return ok(+d[0], +d[1]);
+  const mg = s.replace(/\s+/g, '').toUpperCase();
+  if (typeof mgrs !== 'undefined' && /^\d{1,2}[C-HJ-NP-X][A-HJ-NP-Z]{2}(\d\d){1,5}$/.test(mg)) { try { const q = mgrs.toPoint(mg); return ok(q[1], q[0]); } catch (e) { return null; } }
+  s = s.replace(/(\d),(\d)/g, '$1.$2').toUpperCase().replace(/W/g, 'O').replace(/''|’’|′′/g, '"');
+  const read = (num, val) => { const pre = /^[NSEO]/.test(s), re = new RegExp(pre ? '([NSEO])\\s*' + num : num + '\\s*([NSEO])', 'g'), parts = []; let bad = false;
+    const rest = s.replace(re, (...a) => { const g = a.slice(1, -2), h = pre ? g.shift() : g.pop(), v = val(g); if (v == null) bad = true; parts.push({ h, v }); return ' '; });
+    if (bad || parts.length !== 2 || /[^\s,;/-]/.test(rest)) return null;
+    const la = parts.find(q => /[NS]/.test(q.h)), lo = parts.find(q => /[EO]/.test(q.h));
+    return la && lo ? ok(la.v * (la.h === 'S' ? -1 : 1), lo.v * (lo.h === 'O' ? -1 : 1)) : null; };
+  return read('(\\d{1,3}(?:\\.\\d+)?)\\s*°?', g => +g[0])
+    || read("(\\d{1,3})\\s*[°\\s]\\s*(\\d{1,2}(?:\\.\\d+)?)\\s*['’′]?\\s*(?:(\\d{1,2}(?:\\.\\d+)?)\\s*[\"”″]?)?", g => (+g[1] < 60 && +(g[2] || 0) < 60 ? +g[0] + g[1] / 60 + (g[2] || 0) / 3600 : null));
 }
 async function doSearch() {
   const q = $('searchInput').value.trim(); if (!q) return;
@@ -1714,6 +1731,8 @@ function safeName(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace
 // Le haut de la page = le sens de vol sur le vecteur (axe de largage)
 function pdfUpBearing() { return sol && sol.ok ? sol.heading : 0; }
 
+/* 28/12/2026 : le fond se charge en plusieurs secondes ; si la zone change pendant ce temps, le PDF mélangeait les deux */
+function pdfSig() { return JSON.stringify(current, (q, v) => (['center', 'zoom', 'bearing', 'updated', 'vector', 'offline', 'elevAuto'].includes(q) ? undefined : v)); }
 async function renderPdfCanvas() {
   const pts = figurePoints();
   const CRS = L.CRS.EPSG3857;
@@ -1893,7 +1912,7 @@ $('btnPdf').addEventListener('click', async () => {
   const b = $('btnPdf'); b.disabled = true; const old = b.textContent; b.textContent = 'Préparation du PDF…';
   try {
     await loadJsPdf();
-    const { canvas, landscape, fails } = await renderPdfCanvas();
+    const sig0 = pdfSig(), { canvas, landscape, fails } = await renderPdfCanvas(); if (pdfSig() !== sig0) { toast('Zone ou réglage changé pendant la préparation : PDF abandonné, relance-le'); return; }
     const doc = new window.jspdf.jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
     const wmm = landscape ? 297 : 210, hmm = landscape ? 210 : 297;
     doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, wmm, hmm);
@@ -1955,13 +1974,16 @@ $('btnImportZones').addEventListener('click', () => { $('importZonesFile').value
 $('btnImportProf').addEventListener('click', () => { $('importProfFile').value = ''; $('importProfFile').click(); });
 // Importer des zones : toujours une fusion, jamais d'écrasement. Une zone déjà présente (même zone) reste telle quelle.
 // Les zones importées prennent TA paramètres. Pour repartir d'un fichier, effacer d'abord les zones puis importer.
+const APP_NAMES = { 'trace-isv': 'trace ISV', 'setup-psv': 'Setup PSV', 'prepo-pa': 'prépo PA', 'vecteur-largage': 'vecteur de largage' };
+function otherApp(d) { if (!d.app || d.app === 'vecteur-largage') return false; toast(`Ce fichier vient d'une autre appli (${APP_NAMES[d.app] || d.app}) : rien n'est importé`); return true; } /* 28/12/2026 : ses zones entraient vides, puis disparaissaient */
 $('importZonesFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  const d = await readJsonFile(e.target); if (!d || otherApp(d)) return;
   if (!Array.isArray(d.zones)) { toast(d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
   let added = 0, kept = 0;
-  d.zones.map(upgrade).forEach(z => {
+  d.zones.filter(z => z && typeof z === 'object' && z.center).map(upgrade).forEach(z => {
     if (!z.id) z.id = 'z' + Date.now() + Math.random().toString(36).slice(2, 6);
     if (zones.some(x => x.id === z.id)) { kept++; return; }
+    z.offline = null; if ((z.photos || []).length || (z.files || []).length) { z.photos = []; z.files = []; z.bg = null; } /* 28/12/2026 : images hors-ligne, photos calées et fonds importés ne sont pas dans le fichier */
     applyProfile(z); zones.push(z); added++;
     Object.keys(d.wx || {}).forEach(k => { const [zid, day] = k.split('|'); if (zid !== z.id || !d.wx[k] || !d.wx[k].hourly) return; const key = wxKey(z.id, day); wxMem[key] = d.wx[k]; store.set(key, d.wx[k]); }); /* v0.24.0 : prévision de l'export */
   });
@@ -1970,7 +1992,7 @@ $('importZonesFile').addEventListener('change', async e => {
 });
 // Importer des paramètres : remplace tes paramètres (on n'en a qu'une) ; les zones ne bougent pas.
 $('importProfFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  const d = await readJsonFile(e.target); if (!d || otherApp(d)) return;
   if (!d.profile || typeof d.profile !== 'object') { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : 'Fichier illisible'); return; }
   PROFILE_KEYS.forEach(k => { if (d.profile[k] !== undefined) profile[k] = d.profile[k]; }); store.set('vl.profile', profile);
   zones.forEach(applyProfile); store.set('vl.zones', zones); applyProfile(current); persist(); fillInputs(); redraw();
@@ -2048,11 +2070,11 @@ $('btnUndo').innerHTML = Undo.ICON; $('btnRedo').innerHTML = Undo.ICON_REDO; /* 
    undoMode en donne l'état ; une pose mise de côté par 📏 compte comme ouverte. */
 function undoMode() { const pl = placing || measSusp || null, ms = meas.active ? { a: meas.a, b: meas.b } : null; return pl || ms || wiz ? { pl, ms, su: !placing && !!measSusp, wz: wiz } : null; }
 function undoModeSet(m) { measRestore(m && m.ms); const p = (m && m.pl) || null, su = !!(m && m.su); placing = su ? null : p; measSusp = su ? p : null; wiz = (m && m.wz) || null; wizFit = false; syncPlaceBtn(); }
-Undo.init({ toast, mode: undoMode, hold: () => ['dialog', 'nzDlg', 'calChoose'].some(id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); }), ignore: ['vector', 'offline'], state: () => ({ key: current.id || '', obj: current }),
+Undo.init({ toast, mode: undoMode, hold: () => ['dialog', 'nzDlg', 'calChoose'].some(id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); }), ignore: ['vector', 'offline', 'holdWx'], state: () => ({ key: current.id || '', obj: current }),
   restore: (o, m) => {
     if (current.id && !o.id) Object.assign(o, { id: current.id, name: current.name }); /* photo d'avant le premier enregistrement de la zone */
     const off = current.offline;
     current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() })); if (off === undefined) delete current.offline; else current.offline = off;
     if (current.params) { PROFILE_KEYS.forEach(k => { if (k in current.params) profile[k] = current.params[k]; }); store.set('vl.profile', profile); zones.forEach(applyProfile); }
-    resetMarkers(); undoModeSet(m); if (!bannerHeld()) setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* ↶ pendant la mise en place : elle continue à l'étape qui correspond */ /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
+    resetMarkers(); undoModeSet(m); if (!bannerHeld()) setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* ↶ pendant la mise en place : elle continue à l'étape qui correspond */ /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist(); renderZones(); /* après persist, qui met la liste à jour */
   } });

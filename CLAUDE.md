@@ -43,7 +43,7 @@ La liste des fichiers communs aux 4 applis carte est dans le `CLAUDE.md` du doss
 - Hauteurs en « m sol » ; largage en FL ou en m sol, la valeur saisie en dernier est gardée. Vitesse avion saisie en badin.
 
 ## Règles de calcul à ne pas changer
-- **Intervalle entre sorties = séparation ÷ vitesse sol de l'avion le long de l'axe**, arrondi à la seconde au-dessus (`exitsOn`). Ne jamais exiger la séparation pendant la projection (avant la v0.9.1 : 13 s au lieu de 7 s par vent nul).
+- **Intervalle entre sorties = séparation ÷ vitesse sol de l'avion le long de l'axe**, arrondi à la seconde au-dessus (`exitsOn`). Vitesse sol = √(vitesse vraie² − vent de travers²) + vent dans l'axe : l'avion corrige sa dérive, comme dans trace-isv (v0.34.2). Ne jamais exiger la séparation pendant la projection (avant la v0.9.1 : 13 s au lieu de 7 s par vent nul).
 - **Durée de chute = chute réelle simulée** (`projection`, `fallTime` : accélération du début, ~300 m en 10 s), jamais hauteur ÷ vitesse de chute.
 - Ouverture : freinage régulier de la vitesse de chute à la vitesse sous voile, sur la perte à l'ouverture.
 - Sous voile : 15 s perpendiculaires à l'axe, du meilleur côté, puis route directe vers le PRV. **Le dernier para ne fait pas les 15 s** : le vecteur s'allonge d'autant, d'un intervalle au plus (`lastExtra`).
@@ -69,4 +69,5 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - Haut de l'écran sur petit iPhone (375 px) : la colonne de droite (boutons ronds, cartouche du cap) ne rétrécit jamais, c'est le nom de zone à gauche qui se raccourcit (v0.32.0 : ils sortaient de l'écran).
 - **Mesure** (règle commune) : pendant la mise en place guidée, `wizBanner` se tait tant que la mesure attend un point ; l'étape de l'axe (sans appui sur la carte) revient dès la mesure finie (v0.32.4).
 - **« Vent 0 »** (bouton de test, vent forcé à 0) : retiré en v0.32.0 à la demande d'Henri ; ne pas le remettre sans qu'il le demande. `store.del('vl.zeroWind')` efface l'ancien réglage des téléphones.
-- Liste ignorée d'undo (règle commune) : ici `vector` et `offline` (date du hors-ligne).
+- Liste ignorée d'undo (règle commune) : ici `vector`, `holdWx` et `offline` (date du hors-ligne).
+- Prévision liée au centre des PRV (`rec.lat`, `rec.lng`) : PRV déplacé de plus de 2 km environ = nouvelle prévision (`wxMoved`, v0.34.2).
