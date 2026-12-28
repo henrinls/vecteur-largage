@@ -1,6 +1,7 @@
 'use strict';
 // Filet de sécurité : toute erreur s'affiche au lieu de laisser une carte vide
 window.addEventListener('error', e => {
+  if (/^Script error\.?$/.test(e.message || '') && !e.filename) return; /* 28/12/2026 : erreur d'un script qui n'est pas à nous (feuille « Partager » de Safari) */
   const t = document.getElementById('toast');
   if (t) { t.textContent = 'Erreur : ' + (e.message || 'inconnue') + ' — ferme et rouvre l\'appli'; t.classList.remove('hidden'); }
 });
@@ -10,7 +11,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.35.0';
+const VERSION = '0.35.1';
 const APP_ID = 'vl';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'vl-tiles-v1';
@@ -1084,7 +1085,7 @@ $('qRelax').addEventListener('click', () => quick(() => { current.show.relax = !
 /* v0.25.3 (Henri, comme trace-isv) : bouton Ajuster (« Vecteur » avant la v0.33.2) → « Vect. auto » et « ⇅ Sens » à droite du bouton ; ⇅ aussi à côté du cap à la main */
 var vecPopOpen = false;
 function syncVecPop() { const p = $('vecPop'); p.classList.toggle('hidden', !vecPopOpen); $('qVec').classList.toggle('on', vecPopOpen); if (!vecPopOpen) return;
-  const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - 25, innerHeight - p.offsetHeight - 8)))}px`; } /* 28/12/2026 : téléphone couché, le dernier bouton sortait de l'écran */
+  const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(Math.max(hautMin(), Math.min(r.top + r.height / 2 - 25, innerHeight - p.offsetHeight - 8)))}px`; } /* 28/12/2026 : téléphone couché, le dernier bouton sortait de l'écran */
 function closeVecPop() { if (vecPopOpen) { vecPopOpen = false; syncVecPop(); } }
 $('qVec').addEventListener('click', () => { vecPopOpen = !vecPopOpen; syncQuick(); syncVecPop(); });
 document.addEventListener('pointerdown', e => { if (vecPopOpen && !$('vecPop').contains(e.target) && e.target !== $('qVec')) closeVecPop(); }, true);
